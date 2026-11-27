@@ -1,0 +1,155 @@
+# KNOTS operator manual
+
+KNOTS is a four-track groovebox made of three Mutable Instruments modules by Émilie Gillet:
+**GRIDS** makes the rhythm, **PLAITS** is every voice, **RINGS** is the effect.
+
+```
+KEYS -> NOTES ----------------------------------.
+GRIDS map (X, Y, CHAOS) -> track 1..4: LANE + FILL -> hit -> PLAITS voice 1..4 -> MIX ----------> OUT
+                                                                     `-> SEND -> RINGS -> REVERB --^
+```
+
+Every screen has the same parts: the page and the track on top, the chain **GRIDS → PLAITS → RINGS** (the part this
+page changes is lit), a picture, the four knobs numbered **1 2 3 4** with what they do, a hint at the bottom.
+Amber is Grids, coral is Plaits, teal is Rings.
+
+## The panel
+
+| Control | What it does |
+| --- | --- |
+| **PLAY** | Start / stop. All four tracks start together on their first step. |
+| **SELECT** (encoder) | The track the pages edit: 1 to 4. |
+| **ALGORITHM** (encoder) | The selected track's Plaits engine. On the FX page: Rings' model. |
+| **PRESETS** (encoder) | The kit: 8 to start from, then USER 1 to 8. |
+| **SAVE** | The kit (all four tracks, their notes, the map, Rings, the tempo) into a USER slot: the one loaded, or the last one used. |
+| **SEL** | Mute / unmute the selected track. Hold: all tracks on. |
+| **REC** | Record a line on the selected synth track: each key is its next note, up to 16. REC again to end. Hold: clear its notes. |
+| **OCT− / OCT+** | The keys' octave. |
+| **Keys** | On a synth track: keys held together are its chord (it stays when you let go). On a drum track: they play the drum, tuned around C4. Stopped: you hear each key. |
+| **MASTER** | Volume. |
+| **HOME EDIT ENV LFO ARP SEQ FX GLO** | The pages. |
+
+## How a note happens
+
+1. **Grids** decides *when*. Its 25 grooves (measured from real drummers) sit on a 5 × 5 map. Every step of a
+   groove has a level: how much it belongs to the groove. Each track reads one part (its **LANE**: KICK, SNARE or
+   HATS) and plays the steps whose level is above its **FILL** line. Steps far above it are **accents**.
+2. **The track** decides *what*. A drum plays its own pitch. A synth plays the next of its notes, in its **ORDER**.
+3. **Plaits** makes the sound: the trigger pings its low-pass gate and starts its envelope.
+4. **Rings** rings with what each track **SENDs** it, tuned to the last note a synth track played.
+
+## The pages
+
+### HOME — the groove
+The four tracks, their 32 steps as Grids plays them this time round (amber: accents), the playhead.
+
+| Knob | |
+| --- | --- |
+| 1–4 | Level of track 1–4 |
+
+### EDIT — Plaits (coral)
+The selected voice as it sounds. **ALGORITHM** picks its engine. Knobs 1–3 are Plaits' HARMONICS, TIMBRE and MORPH,
+named for what they do in that engine:
+
+| Engine | 1 HARMONICS | 2 TIMBRE | 3 MORPH |
+| --- | --- | --- | --- |
+| ANALOG | DETUNE (a second oscillator, an interval away) | SQUARE (its width, then sync) | SAW (its shape) |
+| SHAPER | WAVEFORM (the waveshaper) | FOLD (the wavefolder) | ASYMMETRY |
+| FM | RATIO | AMOUNT | FEEDBACK |
+| GRAIN | RATIO (of the two formants) | FORMANT | WIDTH |
+| ADDITIVE | BUMPS | PARTIAL (the brightest one) | SLOPE |
+| CHORDS | CHORD (OCT, 5, SUS4, MIN, MIN7, MIN9, MIN11, 69, MAJ9, MAJ7, MAJ) | INVERSION | TONE |
+| SWARM | SPREAD | DENSITY | GRAIN |
+| NOISE | FILTER (low-pass → band → high-pass) | CLOCK | RESONANCE |
+| KICK | PUNCH | TONE | DECAY |
+| SNARE | SNAPPY | TONE | DECAY |
+| HI-HAT | NOISE | TONE | DECAY |
+
+Knob 4: **TRANSPOSE** (a synth: its notes, in semitones) or **TUNE** (a drum: its pitch).
+
+### ENV — Plaits' envelope
+The note's level over 0.9 s, as Plaits' low-pass gate opens and closes.
+
+| Knob | |
+| --- | --- |
+| 1 DECAY | How long the note lasts |
+| 2 LPG | Under 50 %: more like a VCA; over: more like a filter that closes as it fades (Plaits' LPG COLOUR) |
+| 3 ENV > TIMBRE | How much the envelope sweeps TIMBRE (−100 … +100 %) |
+| 4 ENV > MORPH | How much it sweeps MORPH |
+
+Drums have their own envelopes (their DECAY is EDIT's knob 3); ENV > TIMBRE and > MORPH still work on them.
+
+### LFO — one a track, in time with the tempo
+| Knob | |
+| --- | --- |
+| 1 RATE | 16 BARS … 1/16 |
+| 2 SHAPE | SINE, TRIANGLE, RAMP UP, RAMP DOWN, SQUARE (Tides' shapes), RANDOM, DRIFT (Marbles-like: a new random value each cycle, stepped or gliding) |
+| 3 DEPTH | 0 … 100 % |
+| 4 TO | HARMONICS, TIMBRE, MORPH (shown by their names in that engine), PITCH (± an octave), LEVEL |
+
+### ARP — Grids (amber)
+Left: the map, and where X and Y are. Right: the selected track's 32 steps; the bars are each step's level, the
+dotted line is its FILL. Bright bars play, amber ones are accents, the red one plays now.
+
+| Knob | |
+| --- | --- |
+| 1 MAP X | Across the map |
+| 2 MAP Y | Down the map |
+| 3 CHAOS | A random amount on every step, new each time round: the groove breathes |
+| 4 FILL | The selected track's density |
+
+MAP X, MAP Y and CHAOS are shared by all four tracks: one groove, four ways of reading it.
+
+### SEQ — how the selected track reads Grids
+Its notes (height: pitch; the one it played last is lit; red while recording) over its steps.
+
+| Knob | |
+| --- | --- |
+| 1 LANE | KICK, SNARE or HATS: the part of the groove it follows |
+| 2 STEPS | 1 … 32: shorter loops drift against the others |
+| 3 RATE | HALF, NORMAL, DOUBLE |
+| 4 ORDER | UP, DOWN, UP-DOWN, RANDOM, AS PLAYED (the order a recorded line was played in) |
+
+A Grids step is a 32nd note: 32 steps are one bar at NORMAL.
+
+### FX — Rings (teal)
+Rings' partials (or strings) on a frequency line, and the note it is tuned to. **ALGORITHM** picks the model:
+
+- **MODAL**: tuned band-pass filters, one a partial. STRUCTURE goes from harmonic (a string, a tube) to inharmonic (bells, plates).
+- **SYMPATHETIC**: eight strings tuned around the note; STRUCTURE picks their intervals.
+- **STRING**: one string; STRUCTURE from a buzzing, curved bridge to a stiff, piano-like string.
+
+| Knob | |
+| --- | --- |
+| 1 STRUCTURE | as above |
+| 2 BRIGHTNESS | How bright the resonance and what reaches it |
+| 3 DAMPING | How long it rings |
+| 4 SEND | How much of the selected track goes into Rings |
+
+Rings follows the tune: it retunes to every note a synth track plays.
+
+### GLO — global
+One bar of 16ths, the off-beats moved by the swing.
+
+| Knob | |
+| --- | --- |
+| 1 TEMPO | 40 … 240 BPM (a MIDI clock takes over when there is one) |
+| 2 SWING | The off-beat 16ths later |
+| 3 REVERB | Rings' reverb, on Rings and the sends |
+| 4 RINGS | How much of Rings you hear |
+
+## Kits
+FIGURE EIGHT · REEF KNOT · BOWLINE · CLOVE HITCH · MONKEY FIST · SHEEPSHANK · HALF HITCH · GRANNY KNOT, then USER 1 to 8.
+A USER slot holds a copy of a kit until SAVE puts yours there.
+
+## MIDI
+In (USB and the TRS jack): notes play the keys' part on the selected track; clock, START, STOP and CONTINUE.
+Out (USB): every hit as a note, track 1 to 4 on channels 1 to 4.
+
+## Sound and CPU
+Everything runs at 22.05 kHz and is brought back to 44.1 kHz by a small interpolator; voices that have gone quiet
+rest until their next hit. If the sound ever needs more time than it has, Rings gets lighter (6 partials, 4 strings)
+until things are calm again: a little less shimmer instead of crackles.
+
+## Rescue
+If KNOTS fails to start, hold **OCT−** while switching on: the USB rescue mode.

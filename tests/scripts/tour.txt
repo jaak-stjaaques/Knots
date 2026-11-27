@@ -1,0 +1,39 @@
+# KNOTS tour: the boot screen, PLAY the first kit, every page; a chord on track 4, a line recorded on it,
+# a mute, the next kit
+800 shot
+3000 btn 12
+4500 shot
+4600 enc 0 3
+4700 keys 0x891
+5000 keys 0
+5200 btn 6
+6000 shot
+6100 btn 4
+6600 shot
+6700 btn 5
+7200 shot
+7300 btn 10
+7400 enc 2 5
+7900 shot
+8000 btn 11
+8100 btn 13
+8200 keys 0x1
+8300 keys 0
+8400 keys 0x10
+8500 keys 0
+8600 keys 0x80
+8700 keys 0
+8800 keys 0x4
+8900 keys 0
+9000 shot
+9100 btn 13
+9200 btn 2
+10000 shot
+10100 btn 7
+10600 shot
+10700 btn 8
+10800 btn 3
+11300 shot
+11400 enc 6 1
+13000 shot
+14000 end

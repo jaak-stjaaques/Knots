@@ -1,0 +1,20 @@
+# The manual's screenshots (tests/run_host.sh tests/scripts/shots.txt): boot, then every page while FIGURE EIGHT plays
+900 shot
+3000 btn 12
+3100 enc 0 3
+5000 shot
+5100 btn 6
+5900 shot
+6000 btn 4
+6500 shot
+6600 btn 5
+7300 shot
+7400 btn 10
+8000 shot
+8100 btn 11
+8800 shot
+8900 btn 2
+9600 shot
+9700 btn 7
+10300 shot
+10500 end
