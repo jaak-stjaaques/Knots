@@ -23,6 +23,7 @@ Amber is Grids, coral is Plaits, teal is Rings.
 | **PRESETS** (encoder) | The kit: 8 to start from, then USER 1 to 8. |
 | **SAVE** | The kit (all four tracks, their notes, the map, Rings, the tempo) into a USER slot: the one loaded, or the last one used. |
 | **SEL** | Mute / unmute the selected track. Hold: all tracks on. |
+| **LFO** | The LFO page; pressed again there: LFO EDIT ↔ LFO ARP. |
 | **EDIT** (hold 300 ms, on the EDIT page) | The selected track's sound at random: EDIT, ENV and LFO. |
 | **REC** | Write the selected synth track's steps from step 1: each key is the next step's note, **SEQ** a rest. It ends after the last step, or press REC again. Hold REC: every step a rest. |
 | **OCT− / OCT+** | The keys' octave (also while recording). |
@@ -87,13 +88,19 @@ The note's level over 0.9 s, as Plaits' low-pass gate opens and closes.
 
 Drums have their own envelopes (their DECAY is EDIT's knob 3); ENV > TIMBRE and > MORPH still work on them.
 
-### LFO — one a track, in time with the tempo
-| Knob | |
-| --- | --- |
-| 1 RATE | 16 BARS … 1/16 |
-| 2 SHAPE | SINE, TRIANGLE, RAMP UP, RAMP DOWN, SQUARE (Tides' shapes), RANDOM, DRIFT (Marbles-like: a new random value each cycle, stepped or gliding) |
-| 3 DEPTH | 0 … 100 % |
-| 4 TO | HARMONICS, TIMBRE, MORPH (shown by their names in that engine), PITCH (± an octave), LEVEL |
+### LFO — two a track, in time with the tempo
+Press **LFO** again to switch: **LFO EDIT** (coral: the sound) → **LFO ARP** (amber: Grids) → LFO EDIT ...
+The picture: two cycles of the wave, and where it is now.
+
+| Knob | LFO EDIT | LFO ARP |
+| --- | --- | --- |
+| 1 RATE | 16 BARS … 1/16 | 16 BARS … 1/16 |
+| 2 SHAPE | SINE, TRIANGLE, RAMP UP, RAMP DOWN, SQUARE (Tides' shapes), RANDOM, DRIFT (Marbles-like: a new random value each cycle, stepped or gliding) | the same |
+| 3 DEPTH | 0 … 100 % | 0 … 100 % (100 %: ± 50 % on its target) |
+| 4 TO | HARMONICS, TIMBRE, MORPH (shown by their names in that engine), PITCH (± an octave), LEVEL | MAP X, MAP Y, CHAOS, FILL |
+
+LFO ARP moves where the track reads Grids: its groove (and so which of its steps are heard) changes as it goes. The
+ARP page's map shows the moving position.
 
 ### ARP — Grids (amber), for the selected track
 Left: the map; the bright cursor is the selected track, the dim dots the other tracks. Right: the selected track's

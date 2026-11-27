@@ -24,7 +24,7 @@ KNOTS is a **four-track groovebox** for the **M‑VAVE FM‑1**, tied from three
   gate and its decay envelope.
 - **RINGS is the effect.** Each track has a SEND into Rings: MODAL, SYMPATHETIC strings or a STRING, tuned to the
   last note a synth track played, then Rings' reverb.
-- **No menu diving.** Every button opens its own page and does what it says: ENV is the envelope, LFO the LFO,
+- **No menu diving.** Every button opens its own page and does what it says: ENV is the envelope, LFO the LFOs (press again: LFO EDIT for the sound, LFO ARP for the groove),
   ARP the arpeggiator (Grids), SEQ how each track reads it, FX the effect (Rings). Four knobs a page, numbered.
 - **Keys write the steps.** Press REC, then a key for a note or SEQ for a rest, step after step. SCALE and ROOT
   (SEQ page) move every synth track's notes onto a scale: typical and exotic ones.
@@ -33,7 +33,7 @@ KNOTS is a **four-track groovebox** for the **M‑VAVE FM‑1**, tied from three
 
 [Read the operator manual](docs/OPERATOR-MANUAL.md) · [Build and test](docs/BUILDING.md) · [Credits and licenses](LICENSING.md)
 
-**Version 0.2.1** builds as `knots_0.2.1.fwsc`. The host tests pass. It has **not yet been installed on a physical
+**Version 0.3.0** builds as `knots_0.3.0.fwsc`. The host tests pass. It has **not yet been installed on a physical
 FM‑1**.
 
 ## The code is Émilie Gillet's
