@@ -16,10 +16,9 @@ KNOTS is a **four-track groovebox** for the **M‑VAVE FM‑1**, tied from three
 [Mutable Instruments](https://pichenettes.github.io/mutable-instruments-documentation/) modules. Its sound is
 **Émilie Gillet's code**, ported to the FM‑1:
 
-- **GRIDS is the arpeggiator.** Grids' 25 grooves sit on a 5 × 5 map. Every track has its own MAP X, MAP Y,
-  CHAOS and FILL, and reads one part of its groove (its LANE: KICK, SNARE or HATS). A drum
-  plays on those steps; a synth plays its next note there. A bass that follows the kick, with more notes as you turn
-  its FILL up: that is the idea.
+- **GRIDS plays the steps.** Grids' 25 grooves sit on a 5 × 5 map. Every track has its own MAP X, MAP Y, CHAOS
+  and FILL, and follows one part of its groove (1 kick, 2 snare, 3 hats, 4 kick). A synth track has 32 steps, a
+  note or a rest on each: Grids decides which steps are heard. Move the map, hear other notes of the same line.
 - **PLAITS is every voice.** Each track is a Plaits voice: 8 synth engines (ANALOG, SHAPER, FM, GRAIN, ADDITIVE,
   CHORDS, SWARM, NOISE) and 3 drums (KICK, SNARE, HI-HAT), with Plaits' HARMONICS, TIMBRE and MORPH, its low-pass
   gate and its decay envelope.
@@ -27,14 +26,14 @@ KNOTS is a **four-track groovebox** for the **M‑VAVE FM‑1**, tied from three
   last note a synth track played, then Rings' reverb.
 - **No menu diving.** Every button opens its own page and does what it says: ENV is the envelope, LFO the LFO,
   ARP the arpeggiator (Grids), SEQ how each track reads it, FX the effect (Rings). Four knobs a page, numbered.
-- **Keys write notes.** Hold keys together: the selected track's chord (it stays when you let go). Press REC:
-  play a line, note by note. On a drum track the keys play the drum.
+- **Keys write the steps.** Press REC, then a key for a note or SEQ for a rest, step after step. SCALE and ROOT
+  (SEQ page) move every synth track's notes onto a scale: typical and exotic ones.
 - **8 kits** named after knots, and **8 USER kits** that SAVE keeps. MIDI in and out (tracks 1 to 4 on channels
   1 to 4) with clock.
 
 [Read the operator manual](docs/OPERATOR-MANUAL.md) · [Build and test](docs/BUILDING.md) · [Credits and licenses](LICENSING.md)
 
-**Version 0.1.2** builds as `knots_0.1.2.fwsc`. The host tests pass. It has **not yet been installed on a physical
+**Version 0.2.0** builds as `knots_0.2.0.fwsc`. The host tests pass. It has **not yet been installed on a physical
 FM‑1**.
 
 ## The code is Émilie Gillet's
