@@ -1049,14 +1049,14 @@ static const char *page_title(uint8_t page, char *b)
 {
     char *p;
     switch (page) {
-    case P_HOME: return playing ? "HOME  PLAY" : "HOME";
+    case P_HOME: put_str(put_num(put_str(b, "HOME  "), selected + 1, 0), playing ? " PLAY" : ""); return b;
     case P_ARP: put_num(put_str(b, "ARP  GRIDS "), selected + 1, 0); return b;
     case P_SEQ: p = put_num(put_str(b, rec ? "SEQ  REC " : "SEQ  "), selected + 1, 0); (void)p; return b;
     case P_EDIT: put_str(put_num(put_str(b, "EDIT  "), selected + 1, 0), ""); return b;
     case P_ENV: put_num(put_str(b, "ENV  "), selected + 1, 0); return b;
     case P_LFO: put_num(put_str(b, "LFO  "), selected + 1, 0); return b;
-    case P_FX: return "FX  RINGS";
-    default: return "GLO";
+    case P_FX: put_num(put_str(b, "FX  RINGS "), selected + 1, 0); return b;
+    default: put_num(put_str(b, "GLO  "), selected + 1, 0); return b;
     }
 }
 

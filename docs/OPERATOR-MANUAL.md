@@ -9,7 +9,7 @@ GRIDS map -> track 1..4: its X, Y, CHAOS, LANE, FILL -> hit -> PLAITS voice 1..4
                                                                      `-> SEND -> RINGS -> REVERB --^
 ```
 
-Every screen has the same parts: the page and the track on top, the chain **GRIDS → PLAITS → RINGS** (the part this
+Every screen has the same parts: the page and the selected track's number on top (EDIT  2, FX  RINGS 2, ...), the chain **GRIDS → PLAITS → RINGS** (the part this
 page changes is lit), a picture, the four knobs numbered **1 2 3 4** with what they do, a hint at the bottom.
 Amber is Grids, coral is Plaits, teal is Rings.
 

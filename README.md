@@ -34,7 +34,7 @@ KNOTS is a **four-track groovebox** for the **M‑VAVE FM‑1**, tied from three
 
 [Read the operator manual](docs/OPERATOR-MANUAL.md) · [Build and test](docs/BUILDING.md) · [Credits and licenses](LICENSING.md)
 
-**Version 0.1.1** builds as `knots_0.1.1.fwsc`. The host tests pass. It has **not yet been installed on a physical
+**Version 0.1.2** builds as `knots_0.1.2.fwsc`. The host tests pass. It has **not yet been installed on a physical
 FM‑1**.
 
 ## The code is Émilie Gillet's
