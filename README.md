@@ -1,4 +1,8 @@
-# KNOTS
+# KNOTS (three-track version, branch `three-tracks`)
+
+> This branch builds **knots-3tr**: three tracks as on Grids (kick, snare, hats parts; any Plaits engine on each),
+> MAP X, MAP Y and CHAOS shared, FILL per track, one 32-step line for every synth track, live recording, a CHANCE
+> knob. The four-track KNOTS is on `main`.
 
 <p align="center">
   <img src="docs/screenshots/boot.png" width="320" alt="KNOTS boot screen: a trefoil knot tied from three strands, amber, coral and teal, over the words GRIDS, PLAITS, RINGS and the credit: code by Émilie Gillet, Mutable Instruments">

@@ -11,7 +11,7 @@ set -e
 export AC79_SDK="${AC79_SDK:-$HOME/fw-AC79_AIoT_SDK}"   # (fm1pkg_make.py: the SDK files of a package)
 cd "$(dirname "$0")/.."
 OUT=build/host
-FM1_PACKAGE="build/knots_$(cat VERSION).fwsc"
+FM1_PACKAGE="build/knots-3tr_$(cat VERSION).fwsc"
 mkdir -p "$OUT"
 CC="${CC:-cc} -O1 -Wall -Wno-unused-function"
 fail=0

@@ -6,7 +6,7 @@ name: release
 on:
   push:
     tags: ['v*']
-    branches: [main]
+    branches: [main, three-tracks]
   workflow_dispatch:
 
 jobs:
@@ -56,21 +56,21 @@ jobs:
           test "$GITHUB_REF_NAME" = "v$version"
           (cd build && sha256sum "knots_$version.fwsc" > SHA256SUMS)
 
-      - name: The latest build on the branch `build` (main only; one file, replaced each time)
-        if: github.ref == 'refs/heads/main'
+      - name: The latest build on the branch `build-3tr` (three-tracks only; one file, replaced each time)
+        if: github.ref == 'refs/heads/three-tracks'
         run: |
-          mkdir -p latest && cp build/knots_*.fwsc latest/
+          mkdir -p latest && cp build/knots-3tr_*.fwsc latest/
           cd latest
           git init -q -b build
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com add .
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -q -m "latest build of $GITHUB_SHA"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" build
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:build-3tr
 
       - uses: actions/upload-artifact@v4
         with:
           name: knots-fwsc
           path: |
-            build/knots_*.fwsc
+            build/knots-3tr_*.fwsc
             build/dinghy*.fwsc
           if-no-files-found: error
 
@@ -78,7 +78,7 @@ jobs:
         if: github.ref_type == 'tag'
         uses: actions/attest-build-provenance@v2
         with:
-          subject-path: build/knots_*.fwsc
+          subject-path: build/knots-3tr_*.fwsc
 
       - name: Release (tags only)
         if: github.ref_type == 'tag'

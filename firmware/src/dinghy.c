@@ -25,7 +25,7 @@ static void app_idle(void);
 #include "grids.h"
 #include "rings.h"
 
-#define TRACKS 4u
+#define TRACKS 3u                               /* as Grids: a kick track, a snare track, a hats track */
 
 /* ------------------------------------------------------------------------------------------- the kit
  * Everything a groove is, and what SAVE keeps: four tracks and the map, Rings and the tempo. Percentages are
@@ -33,8 +33,7 @@ static void app_idle(void);
 enum { LFO_HARMONICS, LFO_TIMBRE, LFO_MORPH, LFO_PITCH, LFO_LEVEL, LFO_TARGETS };
 static const char *const lfo_target_names[LFO_TARGETS] = {"HARMONICS", "TIMBRE", "MORPH", "PITCH", "LEVEL"};
 /* the second LFO of a track, LFO ARP: it moves where the track reads Grids */
-enum { ALFO_MAP_X, ALFO_MAP_Y, ALFO_CHAOS, ALFO_FILL, ALFO_TARGETS };
-static const char *const alfo_target_names[ALFO_TARGETS] = {"MAP X", "MAP Y", "CHAOS", "FILL"};
+
 enum { SH_SINE, SH_TRIANGLE, SH_RAMP_UP, SH_RAMP_DOWN, SH_SQUARE, SH_RANDOM, SH_DRIFT, LFO_SHAPES };
 static const char *const lfo_shape_names[LFO_SHAPES] = {"SINE", "TRIANGLE", "RAMP UP", "RAMP DOWN", "SQUARE", "RANDOM", "DRIFT"};
 static const uint16_t lfo_ticks[] = {6144, 3072, 1536, 768, 384, 192, 96, 48, 24};   /* 96 ticks a beat */
@@ -45,27 +44,29 @@ static const char *const rate_names[RATES] = {"HALF", "NORMAL", "DOUBLE"};
 static const uint8_t rate_ticks[RATES] = {24, 12, 6};   /* a step (a Grids 32nd) at each rate */
 #define STEPS 32u
 #define REST 0u                                 /* a step with no note */
-/* the part of Grids' groove each track follows: 1 kick, 2 snare, 3 hats, 4 kick */
-static const uint8_t track_lane[4] = {LANE_BD, LANE_SD, LANE_HH, LANE_BD};
+/* the part of Grids' groove each track follows: 1 kick, 2 snare, 3 hats (any engine on any of them) */
+static const uint8_t track_lane[TRACKS] = {LANE_BD, LANE_SD, LANE_HH};
 #include "scales.h"
 
-/* A track: its voice, its LFO, how it reads Grids, and (a synth) its 32 steps: a note or a REST on each. Grids
- * says when; the step it falls on says what: a note plays, a rest stays silent. */
+/* A track: its voice, its two LFOs, its FILL and RATE. The kit: Grids' map (shared, as on the module), and ONE line
+ * of 32 steps (a note or a REST on each) that every synth track plays from. Grids says when; the step it falls on
+ * says what: a note plays, a rest stays silent. */
 typedef struct {
     uint8_t engine, harmonics, timbre, morph;
     int8_t pitch;                               /* semitones: synths transpose their notes; drums tune */
     uint8_t decay, colour;
     int8_t env_timbre, env_morph;               /* -100 .. 100 */
     uint8_t lfo_rate, lfo_shape, lfo_depth, lfo_target;
-    uint8_t fill, steps, rate;
+    uint8_t fill, rate;
     uint8_t level, send, muted;
-    uint8_t map_x, map_y, chaos;                /* where on Grids' map this track reads its groove */
-    uint8_t alfo_rate, alfo_shape, alfo_depth, alfo_target;   /* LFO ARP */
-    uint8_t seq[STEPS];                         /* MIDI notes (REST: none), before the scale */
+    uint8_t alfo_rate, alfo_shape, alfo_depth;  /* LFO ARP: on FILL */
 } track_t;
 
 typedef struct {
     track_t t[TRACKS];
+    uint8_t map_x, map_y, chaos;                /* Grids' map: for all three tracks */
+    uint8_t steps, chance;                      /* the line's length; CHANCE (HOME 4): how many of Grids' hits play */
+    uint8_t seq[STEPS];                         /* the line: MIDI notes (REST: none), before the scale */
     uint8_t scale, root;                        /* for every synth track: the notes are moved onto this scale */
     uint8_t ring_model, structure, brightness, damping, position;
     uint8_t bpm, swing, reverb, rings_wet;
@@ -196,19 +197,36 @@ static uint32_t rnd_state = 0x2545F491u;
 static uint32_t rnd(void) { rnd_state ^= rnd_state << 13; rnd_state ^= rnd_state >> 17; rnd_state ^= rnd_state << 5; return rnd_state; }
 static uint8_t map255(uint8_t percent) { return (uint8_t)(percent * 255u / 100u); }
 
-/* where a track reads Grids now: its knobs, moved by its LFO ARP (percent) */
-static int8_t grid_mod[TRACKS][ALFO_TARGETS];
-static uint8_t grid_at(uint32_t t, uint32_t what)
+static uint8_t rec, rec_pos, rec_live;
+static uint8_t live_note, live_pending, keys_held;
+static uint32_t seq_start;                      /* the tick the line's step 1 began (NORMAL rate: a step 12 ticks) */
+
+static uint8_t seq_step_now(uint32_t *into)     /* the line's step now, and how far into it (ticks) */
 {
-    const track_t *k = &kit.t[t];
-    int32_t v = what == ALFO_MAP_X ? k->map_x : what == ALFO_MAP_Y ? k->map_y : what == ALFO_CHAOS ? k->chaos : k->fill;
-    return (uint8_t)clampi(v + grid_mod[t][what], 0, 100);
+    uint32_t e = clk.tick - seq_start;
+    if (into) *into = e % 12u;
+    return (uint8_t)((e / 12u) % (kit.steps ? kit.steps : STEPS));
 }
+
+static void rec_write(uint8_t value)            /* step by step */
+{
+    if (rec_pos < kit.steps) kit.seq[rec_pos++] = value;
+    if (rec_pos >= kit.steps) rec = 2;          /* (the main loop ends it, with a message) */
+}
+
+static void rec_live_step(uint8_t step)         /* live: a step begins */
+{
+    kit.seq[step] = live_pending ? live_pending : keys_held && live_note ? live_note : REST;
+    live_pending = 0;
+}
+
+/* a track's FILL now: its knob, moved by its LFO ARP (percent) */
+static int8_t fill_mod[TRACKS];
+static uint8_t fill_at(uint32_t t) { return (uint8_t)clampi(kit.t[t].fill + fill_mod[t], 0, 100); }
 
 static uint8_t step_hit(uint32_t t, uint8_t step)   /* 0, 1 or 2 (accent), as this pass of Grids has it */
 {
-    return grids_hit(step, track_lane[t], map255(grid_at(t, ALFO_MAP_X)), map255(grid_at(t, ALFO_MAP_Y)),
-                     map255(grid_at(t, ALFO_FILL)), trk[t].perturb);
+    return grids_hit(step, track_lane[t], map255(kit.map_x), map255(kit.map_y), map255(fill_at(t)), trk[t].perturb);
 }
 
 static void midi_note_off(uint32_t t)
@@ -239,11 +257,12 @@ static int32_t synth_pitch(uint32_t t, uint8_t note) { return scale_pitch(note +
 static void step_fire(uint32_t t)
 {
     track_t *k = &kit.t[t];
-    uint8_t s = (uint8_t)(trk[t].count % (k->steps ? k->steps : 32u));
-    if (s == 0) trk[t].perturb = grids_perturb(map255(grid_at(t, ALFO_CHAOS)), rnd());   /* CHAOS: new every pass */
+    uint8_t s = (uint8_t)(trk[t].count % (kit.steps ? kit.steps : 32u));
+    if (s == 0) trk[t].perturb = grids_perturb(map255(kit.chaos), rnd());   /* CHAOS: new every pass */
     trk[t].step = s;
     uint8_t hit = step_hit(t, s);
-    uint8_t note = k->seq[s];
+    uint8_t note = kit.seq[s];
+    if (hit && kit.chance < 100 && (rnd() >> 8) % 100u >= kit.chance) hit = 0;   /* CHANCE */
     if (hit && !k->muted && (is_drum(t) || note != REST))   /* a rest under a hit: silence */
         trigger(t, is_drum(t) ? drum_pitch(t) : synth_pitch(t, note), hit == 2);
     else if (trk[t].midi_note && fm1_ms - trk[t].flash > 60u) midi_note_off(t);
@@ -254,7 +273,7 @@ static uint32_t step_time(uint32_t t, uint32_t count)   /* the tick of step `cou
     const track_t *k = &kit.t[t];
     uint32_t len = rate_ticks[k->rate < RATES ? k->rate : RATE_NORMAL];
     uint32_t at = trk[t].start + count * len;
-    uint32_t s = count % (k->steps ? k->steps : 32u);
+    uint32_t s = count % (kit.steps ? kit.steps : 32u);
     if (s & 2u) at += (uint32_t)kit.swing * len * 2u / 300u;   /* the off-beat 16ths, up to 2/3 of a 32nd late */
     return at;
 }
@@ -271,12 +290,14 @@ static void track_rebase(uint32_t t)
 static void tracks_restart(uint32_t at)
 {
     for (uint32_t t = 0; t < TRACKS; t++) { trk[t].start = at; trk[t].count = 0; }
+    seq_start = at;
 }
 
 static void clock_tick(void)
 {
     clk.tick++;
     if (!playing) return;
+    if (rec == 1 && rec_live && (clk.tick - seq_start) % 12u == 0u) rec_live_step(seq_step_now(0));
     for (uint32_t t = 0; t < TRACKS; t++) {
         while ((int32_t)(clk.tick - step_time(t, trk[t].count)) >= 0) {
             step_fire(t);
@@ -289,6 +310,7 @@ static void transport(uint8_t on)
 {
     if (on == playing) return;
     playing = on;
+    rec = 0;                                    /* (a recording ends with the transport) */
     if (on) { tracks_restart(clk.tick + 1u); }
     else for (uint32_t t = 0; t < TRACKS; t++) midi_note_off(t);
 }
@@ -310,7 +332,7 @@ static void clock_service(void)
 /* ------------------------------------------------------------------------------------------- the LFOs
  * One a track, synced to the clock (Tides' shapes, and two random ones after Marbles). Worked out in the main
  * loop, a thousand times a second, and handed to the voice as offsets. */
-#define LFOS (2u * TRACKS)                      /* LFO l: track l % 4; l < 4 LFO EDIT (the voice), else LFO ARP (Grids) */
+#define LFOS (2u * TRACKS)                      /* LFO l: l < 3 LFO EDIT of track l (the voice), else LFO ARP of track l - 3 */
 static int32_t lfo_rand[LFOS][2];
 static uint32_t lfo_cycle[LFOS];
 static int32_t lfo_value[LFOS];                 /* Q15, -1..1, for the screen */
@@ -356,9 +378,8 @@ static void lfo_service(void)
 {
     for (uint32_t t = 0; t < TRACKS; t++) {
         const track_t *k = &kit.t[t];
-        /* LFO ARP: up to +-50 % on MAP X, MAP Y, CHAOS or FILL */
-        int32_t a = lfo_run(TRACKS + t, k->alfo_rate, k->alfo_shape) * k->alfo_depth / 100 * 50 / 32767;
-        for (uint32_t w = 0; w < ALFO_TARGETS; w++) grid_mod[t][w] = (int8_t)(w == k->alfo_target ? a : 0);
+        /* LFO ARP: up to +-50 % on the track's FILL */
+        fill_mod[t] = (int8_t)(lfo_run(TRACKS + t, k->alfo_rate, k->alfo_shape) * k->alfo_depth / 100 * 50 / 32767);
         int32_t v = lfo_run(t, k->lfo_rate, k->lfo_shape), amount = v * k->lfo_depth / 100;
         voice_t *x = &voices[t];
         x->mod_harmonics = k->lfo_target == LFO_HARMONICS ? amount : 0;
@@ -405,117 +426,85 @@ static void apply_kit(void)
 static const char *const factory_names[FACTORY] = {
     "FIGURE EIGHT", "REEF KNOT", "BOWLINE", "CLOVE HITCH", "MONKEY FIST", "SHEEPSHANK", "HALF HITCH", "GRANNY KNOT"
 };
-/* The factory kits. A synth track's 32 steps (0: a rest) were written from its melody onto the steps Grids plays at
- * the kit's place on the map, with a few more notes on steps it does not play there: move the map and they come
- * in. The drums follow their own part of Grids: track 1 the kick, 2 the snare, 3 the hats; track 4 the kick. */
+/* The factory kits. The line's 32 steps (0: a rest) were written from a melody onto the steps Grids plays for the
+ * synth tracks at the kit's place on the map, with a few more notes on steps it does not play there: move the map
+ * and they come in. */
 typedef struct {
     uint8_t engine, harmonics, timbre, morph;
     int8_t pitch;
     uint8_t decay, colour;
     int8_t env_timbre, env_morph;
     uint8_t lfo_rate, lfo_shape, lfo_depth, lfo_target;
-    uint8_t fill, steps, rate, level, send;
-    uint8_t seq[STEPS];
+    uint8_t fill, rate, level, send;
 } ftrack_t;
 typedef struct {
     ftrack_t t[TRACKS];
-    uint8_t scale, root, map_x, map_y, chaos;
+    uint8_t scale, root, map_x, map_y, chaos, steps;
     uint8_t ring_model, structure, brightness, damping, position;
     uint8_t bpm, swing, reverb, rings_wet;
+    uint8_t seq[STEPS];
 } fkit_t;
-/*  engine       H   T   M  pitch dec col  eT  eM  lfo: rate shape depth target  fill steps rate  lvl send  steps */
+/*  engine       H   T   M  pitch dec col  eT  eM  lfo: rate shape depth target  fill rate  lvl send */
 static const fkit_t factory[FACTORY] = {
     /* FIGURE EIGHT */
     {{
-      {ENG_KICK, 45, 35, 45, 0, 50, 50, 0, 0, 4, SH_SINE, 0, LFO_TIMBRE, 55, 32, RATE_NORMAL, 90, 0,
-       {48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48}},
-      {ENG_SNARE, 50, 55, 40, 0, 50, 50, 0, 0, 4, SH_SINE, 0, LFO_TIMBRE, 45, 32, RATE_NORMAL, 70, 20,
-       {48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48}},
-      {ENG_HAT, 40, 60, 25, 0, 50, 50, 0, 0, 3, SH_TRIANGLE, 30, LFO_MORPH, 60, 32, RATE_NORMAL, 55, 10,
-       {48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48}},
-      {ENG_VA, 30, 40, 30, 0, 35, 60, 30, 0, 2, SH_SINE, 25, LFO_TIMBRE, 70, 32, RATE_NORMAL, 70, 40,
-       {36, 0, 0, 0, 39, 0, 0, 0, 36, 0, 48, 0, 39, 0, 31, 0, 43, 0, 0, 0, 34, 0, 0, 0, 36, 0, 0, 0, 34, 0, 0, 0}}
-     }, SC_MINOR, 0, 40, 50, 20, RM_MODAL, 40, 55, 60, 30, 112, 20, 25, 35},
+      {ENG_KICK, 45, 35, 45, 0, 50, 50, 0, 0, 4, SH_SINE, 0, LFO_TIMBRE, 55, RATE_NORMAL, 90, 0},
+      {ENG_SNARE, 50, 55, 40, 0, 50, 50, 0, 0, 4, SH_SINE, 0, LFO_TIMBRE, 45, RATE_NORMAL, 70, 20},
+      {ENG_VA, 30, 40, 30, 0, 30, 60, 30, 0, 2, SH_SINE, 25, LFO_TIMBRE, 65, RATE_NORMAL, 60, 40}
+     }, SC_MINOR, 0, 40, 50, 20, 32, RM_MODAL, 40, 55, 60, 30, 112, 20, 25, 35,
+     {48, 0, 0, 0, 51, 0, 55, 0, 60, 0, 0, 0, 58, 0, 55, 0, 51, 0, 0, 0, 53, 0, 48, 0, 51, 0, 0, 0, 55, 0, 0, 0}},
     /* REEF KNOT */
     {{
-      {ENG_KICK, 30, 25, 55, -2, 50, 50, 0, 0, 4, SH_SINE, 0, LFO_TIMBRE, 50, 32, RATE_NORMAL, 90, 0,
-       {48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48}},
-      {ENG_CHORDS, 30, 20, 50, 0, 45, 40, 30, 0, 1, SH_TRIANGLE, 40, LFO_MORPH, 50, 32, RATE_NORMAL, 60, 50,
-       {57, 0, 0, 0, 53, 0, 0, 0, 57, 0, 0, 0, 57, 0, 0, 0, 52, 0, 0, 0, 60, 0, 0, 0, 60, 0, 0, 0, 57, 0, 0, 0}},
-      {ENG_HAT, 30, 50, 30, 0, 50, 50, 0, 0, 4, SH_SINE, 0, LFO_TIMBRE, 55, 32, RATE_NORMAL, 50, 0,
-       {48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48}},
-      {ENG_FM, 55, 40, 60, 0, 20, 70, 60, 0, 6, SH_RANDOM, 40, LFO_HARMONICS, 70, 32, RATE_NORMAL, 50, 60,
-       {65, 0, 0, 0, 76, 0, 0, 0, 67, 0, 69, 0, 72, 0, 0, 0, 72, 0, 0, 0, 69, 0, 0, 0, 76, 0, 0, 0, 72, 0, 0, 0}}
-     }, SC_MAJOR, 5, 70, 30, 30, RM_SYMPATHETIC, 30, 60, 70, 40, 98, 10, 40, 40},
+      {ENG_KICK, 30, 25, 55, -2, 50, 50, 0, 0, 4, SH_SINE, 0, LFO_TIMBRE, 50, RATE_NORMAL, 90, 0},
+      {ENG_CHORDS, 30, 20, 50, -12, 45, 40, 30, 0, 1, SH_TRIANGLE, 40, LFO_MORPH, 45, RATE_NORMAL, 55, 50},
+      {ENG_FM, 55, 40, 60, 12, 20, 70, 60, 0, 6, SH_RANDOM, 40, LFO_HARMONICS, 65, RATE_NORMAL, 50, 60}
+     }, SC_MAJOR, 5, 70, 30, 30, 32, RM_SYMPATHETIC, 30, 60, 70, 40, 98, 10, 40, 40,
+     {53, 0, 0, 0, 57, 0, 0, 0, 60, 0, 0, 0, 64, 0, 0, 0, 60, 0, 0, 0, 57, 0, 0, 0, 55, 0, 0, 0, 60, 0, 0, 0}},
     /* BOWLINE */
     {{
-      {ENG_KICK, 60, 40, 35, 0, 50, 50, 0, 0, 4, SH_SINE, 0, LFO_TIMBRE, 60, 32, RATE_NORMAL, 90, 0,
-       {48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48}},
-      {ENG_SWARM, 40, 30, 50, 0, 80, 60, 0, 0, 0, SH_DRIFT, 50, LFO_HARMONICS, 30, 32, RATE_HALF, 45, 60,
-       {62, 0, 0, 0, 64, 0, 0, 0, 57, 0, 0, 0, 60, 0, 60, 0, 57, 0, 0, 0, 62, 0, 0, 0, 64, 0, 0, 0, 64, 0, 0, 0}},
-      {ENG_HAT, 50, 70, 20, 0, 50, 50, 0, 0, 5, SH_DRIFT, 40, LFO_TIMBRE, 70, 32, RATE_NORMAL, 50, 15,
-       {48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48}},
-      {ENG_SHAPER, 20, 50, 30, 0, 30, 30, 40, 0, 3, SH_SINE, 30, LFO_TIMBRE, 75, 32, RATE_NORMAL, 75, 20,
-       {33, 0, 0, 0, 33, 0, 45, 0, 40, 0, 0, 0, 40, 0, 0, 0, 36, 0, 0, 0, 31, 0, 33, 0, 33, 0, 0, 0, 36, 0, 40, 0}}
-     }, SC_MINOR, 9, 20, 80, 35, RM_STRING, 50, 50, 60, 35, 122, 15, 30, 30},
+      {ENG_SHAPER, 20, 50, 30, -12, 30, 30, 40, 0, 3, SH_SINE, 30, LFO_TIMBRE, 70, RATE_NORMAL, 80, 20},
+      {ENG_SNARE, 55, 50, 40, 0, 50, 50, 0, 0, 4, SH_SINE, 0, LFO_TIMBRE, 45, RATE_NORMAL, 70, 20},
+      {ENG_HAT, 50, 70, 20, 0, 50, 50, 0, 0, 5, SH_DRIFT, 40, LFO_TIMBRE, 70, RATE_NORMAL, 50, 15}
+     }, SC_MINOR, 9, 20, 80, 35, 32, RM_STRING, 50, 50, 60, 35, 122, 15, 30, 30,
+     {45, 0, 0, 0, 45, 0, 48, 0, 52, 0, 0, 0, 52, 0, 0, 0, 50, 0, 0, 0, 43, 0, 45, 0, 45, 0, 0, 0, 50, 0, 52, 0}},
     /* CLOVE HITCH */
     {{
-      {ENG_FM, 20, 50, 40, 0, 30, 40, 50, 0, 4, SH_SINE, 20, LFO_TIMBRE, 65, 32, RATE_NORMAL, 80, 20,
-       {36, 0, 0, 0, 34, 0, 0, 0, 36, 0, 31, 0, 34, 0, 0, 0, 36, 0, 0, 0, 41, 0, 0, 0, 36, 0, 0, 0, 36, 0, 0, 0}},
-      {ENG_GRAIN, 55, 50, 40, 0, 35, 70, 40, 0, 2, SH_TRIANGLE, 40, LFO_TIMBRE, 55, 32, RATE_NORMAL, 55, 50,
-       {62, 0, 0, 0, 63, 0, 0, 0, 67, 0, 0, 0, 63, 0, 0, 0, 60, 0, 0, 0, 65, 0, 0, 0, 62, 0, 60, 0, 67, 0, 0, 0}},
-      {ENG_ADDITIVE, 30, 50, 60, 0, 25, 80, 40, 0, 6, SH_RANDOM, 30, LFO_TIMBRE, 55, 32, RATE_NORMAL, 45, 60,
-       {79, 0, 0, 0, 72, 0, 74, 0, 75, 0, 0, 0, 79, 0, 0, 0, 72, 0, 0, 0, 70, 0, 69, 0, 72, 0, 0, 0, 79, 0, 0, 0}},
-      {ENG_CHORDS, 40, 30, 40, 0, 70, 50, 20, 0, 0, SH_DRIFT, 40, LFO_MORPH, 30, 32, RATE_HALF, 50, 50,
-       {48, 0, 0, 0, 43, 0, 0, 0, 41, 0, 0, 0, 46, 0, 0, 0, 41, 0, 0, 0, 46, 0, 0, 0, 48, 0, 0, 0, 43, 0, 0, 0}}
-     }, SC_DORIAN, 0, 50, 50, 25, RM_MODAL, 25, 65, 70, 60, 100, 0, 45, 45},
+      {ENG_FM, 20, 50, 40, -24, 30, 40, 50, 0, 4, SH_SINE, 20, LFO_TIMBRE, 65, RATE_NORMAL, 80, 20},
+      {ENG_GRAIN, 55, 50, 40, 0, 35, 70, 40, 0, 2, SH_TRIANGLE, 40, LFO_TIMBRE, 55, RATE_NORMAL, 55, 50},
+      {ENG_ADDITIVE, 30, 50, 60, 12, 25, 80, 40, 0, 6, SH_RANDOM, 30, LFO_TIMBRE, 55, RATE_NORMAL, 45, 60}
+     }, SC_DORIAN, 0, 50, 50, 25, 32, RM_MODAL, 25, 65, 70, 60, 100, 0, 45, 45,
+     {48, 0, 0, 0, 55, 0, 58, 0, 63, 0, 62, 0, 60, 0, 0, 0, 55, 0, 0, 0, 53, 0, 51, 0, 50, 0, 48, 0, 55, 0, 0, 0}},
     /* MONKEY FIST */
     {{
-      {ENG_KICK, 50, 50, 40, 2, 50, 50, 0, 0, 4, SH_SINE, 0, LFO_TIMBRE, 55, 32, RATE_NORMAL, 90, 0,
-       {48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48}},
-      {ENG_NOISE, 60, 70, 40, 0, 20, 60, 50, 0, 7, SH_RANDOM, 30, LFO_TIMBRE, 55, 32, RATE_NORMAL, 55, 40,
-       {77, 0, 0, 0, 69, 0, 0, 0, 74, 0, 0, 0, 69, 0, 0, 0, 69, 0, 0, 0, 74, 0, 0, 0, 74, 0, 0, 0, 77, 0, 0, 0}},
-      {ENG_HAT, 60, 40, 40, 0, 50, 50, 0, 0, 3, SH_SINE, 20, LFO_MORPH, 65, 32, RATE_DOUBLE, 45, 10,
-       {48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48}},
-      {ENG_GRAIN, 70, 40, 60, 0, 40, 50, 50, 20, 2, SH_SINE, 35, LFO_HARMONICS, 55, 32, RATE_NORMAL, 65, 50,
-       {38, 0, 0, 0, 38, 0, 0, 0, 41, 0, 0, 0, 33, 0, 0, 0, 33, 0, 0, 0, 43, 0, 0, 0, 36, 0, 0, 0, 38, 0, 0, 0}}
-     }, SC_MINOR, 2, 85, 60, 40, RM_SYMPATHETIC, 55, 50, 65, 50, 105, 30, 25, 35},
+      {ENG_KICK, 50, 50, 40, 2, 50, 50, 0, 0, 4, SH_SINE, 0, LFO_TIMBRE, 55, RATE_NORMAL, 90, 0},
+      {ENG_NOISE, 60, 70, 40, 12, 20, 60, 50, 0, 7, SH_RANDOM, 30, LFO_TIMBRE, 55, RATE_NORMAL, 55, 40},
+      {ENG_GRAIN, 70, 40, 60, -12, 40, 50, 50, 20, 2, SH_SINE, 35, LFO_HARMONICS, 60, RATE_NORMAL, 60, 50}
+     }, SC_MINOR, 2, 85, 60, 40, 32, RM_SYMPATHETIC, 55, 50, 65, 50, 105, 30, 25, 35,
+     {50, 0, 0, 0, 53, 0, 0, 0, 57, 0, 0, 0, 60, 0, 0, 0, 62, 0, 57, 0, 55, 0, 0, 0, 53, 0, 0, 0, 50, 0, 0, 0}},
     /* SHEEPSHANK */
     {{
-      {ENG_KICK, 70, 30, 30, 0, 50, 50, 0, 0, 4, SH_SINE, 0, LFO_TIMBRE, 45, 32, RATE_NORMAL, 95, 0,
-       {48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48}},
-      {ENG_FM, 75, 60, 30, 0, 10, 80, 70, 0, 7, SH_RANDOM, 50, LFO_HARMONICS, 45, 32, RATE_NORMAL, 50, 70,
-       {72, 0, 0, 0, 72, 0, 0, 0, 72, 0, 0, 0, 72, 0, 0, 0, 72, 0, 0, 0, 72, 0, 0, 0, 73, 0, 0, 0, 67, 0, 0, 0}},
-      {ENG_HAT, 20, 70, 35, 0, 50, 50, 0, 0, 5, SH_TRIANGLE, 30, LFO_TIMBRE, 55, 32, RATE_NORMAL, 50, 10,
-       {48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48}},
-      {ENG_VA, 60, 70, 60, 0, 25, 40, 50, 0, 4, SH_SINE, 30, LFO_TIMBRE, 65, 16, RATE_NORMAL, 70, 20,
-       {36, 0, 0, 0, 36, 0, 0, 0, 37, 0, 0, 0, 48, 0, 0, 0, 36, 0, 0, 0, 36, 0, 0, 0, 37, 0, 0, 0, 48, 0, 0, 0}}
-     }, SC_PHRYGIAN, 0, 10, 20, 15, RM_MODAL, 80, 70, 50, 20, 128, 0, 20, 40},
+      {ENG_KICK, 70, 30, 30, 0, 50, 50, 0, 0, 4, SH_SINE, 0, LFO_TIMBRE, 45, RATE_NORMAL, 95, 0},
+      {ENG_FM, 75, 60, 30, 12, 10, 80, 70, 0, 7, SH_RANDOM, 50, LFO_HARMONICS, 45, RATE_NORMAL, 50, 70},
+      {ENG_VA, 60, 70, 60, -12, 25, 40, 50, 0, 4, SH_SINE, 30, LFO_TIMBRE, 60, RATE_NORMAL, 65, 20}
+     }, SC_PHRYGIAN, 0, 10, 20, 15, 16, RM_MODAL, 80, 70, 50, 20, 128, 0, 20, 40,
+     {48, 0, 0, 0, 48, 0, 0, 0, 49, 0, 0, 0, 43, 0, 0, 0, 48, 0, 0, 0, 48, 0, 0, 0, 49, 0, 0, 0, 43, 0, 0, 0}},
     /* HALF HITCH */
     {{
-      {ENG_CHORDS, 50, 20, 30, 0, 90, 40, 10, 0, 0, SH_DRIFT, 30, LFO_MORPH, 35, 32, RATE_HALF, 55, 70,
-       {48, 0, 0, 0, 40, 0, 0, 0, 45, 0, 0, 0, 43, 0, 0, 0, 45, 0, 0, 0, 43, 0, 0, 0, 48, 0, 0, 0, 40, 0, 0, 0}},
-      {ENG_SWARM, 30, 25, 40, 0, 95, 50, 0, 0, 0, SH_DRIFT, 50, LFO_HARMONICS, 35, 32, RATE_HALF, 40, 70,
-       {60, 0, 0, 0, 67, 0, 0, 0, 64, 0, 0, 0, 62, 0, 0, 0, 64, 0, 0, 0, 60, 0, 0, 0, 62, 0, 0, 0, 67, 0, 0, 0}},
-      {ENG_ADDITIVE, 50, 40, 70, 0, 60, 70, 30, 0, 1, SH_SINE, 50, LFO_TIMBRE, 40, 32, RATE_NORMAL, 45, 70,
-       {79, 0, 0, 0, 76, 0, 0, 0, 74, 0, 0, 0, 72, 0, 0, 0, 72, 0, 0, 0, 69, 0, 0, 0, 67, 0, 0, 0, 79, 0, 0, 0}},
-      {ENG_NOISE, 30, 10, 60, 0, 80, 50, 0, 0, 1, SH_DRIFT, 40, LFO_TIMBRE, 30, 32, RATE_HALF, 35, 60,
-       {84, 0, 0, 0, 79, 0, 0, 0, 84, 0, 0, 0, 79, 0, 0, 0, 79, 0, 0, 0, 84, 0, 0, 0, 79, 0, 0, 0, 84, 0, 0, 0}}
-     }, SC_MAJOR_PENT, 0, 30, 30, 50, RM_STRING, 70, 45, 75, 50, 80, 0, 65, 55},
+      {ENG_CHORDS, 50, 20, 30, -12, 90, 40, 10, 0, 0, SH_DRIFT, 30, LFO_MORPH, 35, RATE_HALF, 55, 70},
+      {ENG_SWARM, 30, 25, 40, 0, 95, 50, 0, 0, 0, SH_DRIFT, 50, LFO_HARMONICS, 35, RATE_HALF, 40, 70},
+      {ENG_ADDITIVE, 50, 40, 70, 12, 60, 70, 30, 0, 1, SH_SINE, 50, LFO_TIMBRE, 40, RATE_NORMAL, 45, 70}
+     }, SC_MAJOR_PENT, 0, 30, 30, 50, 32, RM_STRING, 70, 45, 75, 50, 80, 0, 65, 55,
+     {48, 0, 0, 0, 55, 0, 0, 0, 64, 0, 0, 0, 62, 0, 0, 0, 57, 0, 0, 0, 55, 0, 0, 0, 60, 0, 0, 0, 52, 0, 0, 0}},
     /* GRANNY KNOT */
     {{
-      {ENG_KICK, 40, 45, 50, -1, 50, 50, 0, 0, 4, SH_SINE, 0, LFO_TIMBRE, 60, 32, RATE_NORMAL, 90, 0,
-       {48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48}},
-      {ENG_SNARE, 70, 40, 30, 3, 50, 50, 0, 0, 6, SH_RANDOM, 40, LFO_TIMBRE, 55, 32, RATE_NORMAL, 65, 25,
-       {48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48}},
-      {ENG_HAT, 50, 55, 30, 0, 50, 50, 0, 0, 5, SH_DRIFT, 50, LFO_MORPH, 70, 32, RATE_NORMAL, 50, 15,
-       {48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48}},
-      {ENG_SHAPER, 60, 30, 70, 0, 25, 60, 60, 0, 3, SH_SINE, 40, LFO_TIMBRE, 60, 24, RATE_NORMAL, 60, 40,
-       {50, 0, 0, 0, 60, 0, 0, 0, 52, 0, 0, 0, 57, 0, 0, 0, 53, 0, 57, 0, 53, 0, 60, 0, 50, 0, 0, 0, 60, 0, 0, 0}}
-     }, SC_DORIAN, 2, 60, 75, 70, RM_MODAL, 60, 40, 55, 70, 94, 45, 30, 35},
+      {ENG_KICK, 40, 45, 50, -1, 50, 50, 0, 0, 4, SH_SINE, 0, LFO_TIMBRE, 60, RATE_NORMAL, 90, 0},
+      {ENG_SNARE, 70, 40, 30, 3, 50, 50, 0, 0, 6, SH_RANDOM, 40, LFO_TIMBRE, 55, RATE_NORMAL, 65, 25},
+      {ENG_SHAPER, 60, 30, 70, 0, 25, 60, 60, 0, 3, SH_SINE, 40, LFO_TIMBRE, 65, RATE_NORMAL, 60, 40}
+     }, SC_DORIAN, 2, 60, 75, 70, 24, RM_MODAL, 60, 40, 55, 70, 94, 45, 30, 35,
+     {50, 0, 53, 0, 57, 0, 0, 0, 60, 0, 57, 0, 53, 0, 0, 0, 52, 0, 55, 0, 50, 0, 0, 0, 50, 0, 53, 0, 57, 0, 0, 0}},
 };
 static struct { uint32_t magic; kit_t user[USERS]; } store;
-#define KIT_MAGIC 0x4B4E5434u                   /* "KNT4": LFO ARP */
+#define KIT_MAGIC 0x4B335431u                   /* "K3T1": three tracks, one line */
 #define KIT_BLOB 0u
 static uint8_t preset, last_user = FACTORY;
 
@@ -533,18 +522,18 @@ static int kit_ok(const kit_t *k)
         if (x->engine >= ENGINES || x->harmonics > 100 || x->timbre > 100 || x->morph > 100 || x->pitch < -36 ||
             x->pitch > 36 || x->decay > 100 || x->colour > 100 || x->env_timbre < -100 || x->env_timbre > 100 ||
             x->env_morph < -100 || x->env_morph > 100 || x->lfo_rate >= LFO_RATES || x->lfo_shape >= LFO_SHAPES ||
-            x->lfo_depth > 100 || x->lfo_target >= LFO_TARGETS || x->fill > 100 || x->steps < 1 ||
-            x->steps > STEPS || x->rate >= RATES || x->level > 100 || x->send > 100 ||
-            x->muted > 1 || x->map_x > 100 || x->map_y > 100 || x->chaos > 100 || x->alfo_rate >= LFO_RATES ||
-            x->alfo_shape >= LFO_SHAPES || x->alfo_depth > 100 || x->alfo_target >= ALFO_TARGETS) return 0;
-        for (uint32_t i = 0; i < STEPS; i++) if (x->seq[i] > 127) return 0;
+            x->lfo_depth > 100 || x->lfo_target >= LFO_TARGETS || x->fill > 100 ||
+            x->rate >= RATES || x->level > 100 || x->send > 100 ||
+            x->muted > 1 || x->alfo_rate >= LFO_RATES || x->alfo_shape >= LFO_SHAPES || x->alfo_depth > 100) return 0;
     }
-    return k->scale < SCALE_COUNT && k->root < 12 && k->ring_model < RING_MODELS &&
+    for (uint32_t i = 0; i < STEPS; i++) if (k->seq[i] > 127) return 0;
+    return k->map_x <= 100 && k->map_y <= 100 && k->chaos <= 100 && k->steps >= 1 && k->steps <= STEPS &&
+           k->chance <= 100 && k->scale < SCALE_COUNT && k->root < 12 && k->ring_model < RING_MODELS &&
            k->structure <= 100 && k->brightness <= 100 && k->damping <= 100 && k->position <= 100 &&
            k->bpm >= 40 && k->bpm <= 240 && k->swing <= 100 && k->reverb <= 100 && k->rings_wet <= 100;
 }
 
-/* a factory kit, unfolded: every track at the kit's place on the map */
+/* a factory kit, unfolded */
 static void factory_kit(uint8_t p, kit_t *k)
 {
     const fkit_t *f = &factory[p];
@@ -556,12 +545,11 @@ static void factory_kit(uint8_t p, kit_t *k)
         b->pitch = a->pitch; b->decay = a->decay; b->colour = a->colour;
         b->env_timbre = a->env_timbre; b->env_morph = a->env_morph;
         b->lfo_rate = a->lfo_rate; b->lfo_shape = a->lfo_shape; b->lfo_depth = a->lfo_depth; b->lfo_target = a->lfo_target;
-        b->fill = a->fill; b->steps = a->steps; b->rate = a->rate;
-        b->level = a->level; b->send = a->send;
-        b->map_x = f->map_x; b->map_y = f->map_y; b->chaos = f->chaos;
-        b->alfo_rate = 3; b->alfo_shape = SH_TRIANGLE; b->alfo_depth = 0; b->alfo_target = ALFO_MAP_X;   /* (LFO ARP: off) */
-        memcpy(b->seq, a->seq, STEPS);          /* (a drum: C3s, should it become a synth) */
+        b->fill = a->fill; b->rate = a->rate; b->level = a->level; b->send = a->send;
+        b->alfo_rate = 3; b->alfo_shape = SH_TRIANGLE; b->alfo_depth = 0;   /* (LFO ARP: off) */
     }
+    k->map_x = f->map_x; k->map_y = f->map_y; k->chaos = f->chaos; k->steps = f->steps; k->chance = 100;
+    memcpy(k->seq, f->seq, STEPS);
     k->scale = f->scale; k->root = f->root;
     k->ring_model = f->ring_model; k->structure = f->structure; k->brightness = f->brightness;
     k->damping = f->damping; k->position = f->position;
@@ -590,26 +578,41 @@ static void presets_init(void)
 }
 
 /* ------------------------------------------------------------------------------------------- keys and MIDI in
- * The keys play the selected track (a synth: on its scale; a drum: tuned around C4). With REC on, on a synth
- * track, each key writes the next step, and SEQ writes a rest; it ends after the last step. */
-static uint8_t rec, rec_pos;
-
-static void rec_write(uint8_t value)
+ * The keys play the selected track (a synth on the scale; a drum tuned around C4).
+ * REC with PLAY stopped: step by step, from step 1: a key writes a note, SEQ a rest; it ends after the last step.
+ * REC while playing: live. Every step that goes by is written: the key held then (or pressed just before), else a
+ * rest. A key pressed in the second half of a step lands on the next one. REC again: the end. */
+static uint32_t hear_on(void)                   /* the track a recorded note is heard on: the selected one, or a synth */
 {
-    track_t *k = &kit.t[selected];
-    if (rec_pos < k->steps) k->seq[rec_pos++] = value;
-    if (rec_pos >= k->steps) rec = 2;           /* (the main loop ends it, with a message) */
+    if (!is_drum(selected)) return selected;
+    for (uint32_t t = 0; t < TRACKS; t++) if (!is_drum(t)) return t;
+    return TRACKS;
 }
 
 static void note_press(uint8_t note)
 {
+    keys_held++;
+    if (rec == 1 && !rec_live) {
+        rec_write(note);
+        uint32_t t = hear_on();
+        if (t < TRACKS) trigger(t, synth_pitch(t, note), 1);
+        return;
+    }
+    if (rec == 1 && rec_live) {
+        live_note = note;
+        uint32_t into;
+        uint8_t st = seq_step_now(&into);
+        if (into < 6u) kit.seq[st] = note; else live_pending = note;
+        uint32_t t = hear_on();
+        if (t < TRACKS) trigger(t, synth_pitch(t, note), 1);
+        return;
+    }
     uint32_t t = selected;
-    if (is_drum(t)) { trigger(t, drum_pitch(t) + ((int32_t)note - 60) * 256, 1); return; }
-    if (rec == 1) rec_write(note);
-    trigger(t, synth_pitch(t, note), 1);
+    if (is_drum(t)) trigger(t, drum_pitch(t) + ((int32_t)note - 60) * 256, 1);
+    else trigger(t, synth_pitch(t, note), 1);
 }
 
-static void note_lift(void) { }
+static void note_lift(void) { if (keys_held) keys_held--; if (!keys_held) live_note = 0; }
 
 static void midi_in(void)
 {
@@ -787,20 +790,20 @@ static void draw_chain(uint8_t focus)
     cv_blit(UI_LEFT, CHAIN_Y);
 }
 
-/* --- HOME: the groove. Four tracks, their 32 steps as Grids plays them this pass; the playhead */
+/* --- HOME: the groove. Three tracks (kick, snare, hats), their 32 steps as Grids plays them this pass; the playhead */
 static void draw_groove(uint32_t now)
 {
     cv_begin(UI_WIDTH, PIC_H, C_BG);
     for (uint32_t t = 0; t < TRACKS; t++) {
         const track_t *k = &kit.t[t];
-        int32_t y = (int32_t)t * 15;
+        int32_t y = (int32_t)t * 20 + 2;
         char d[2] = {(char)('1' + t), 0};
         uint16_t lc = k->muted ? C_RULE : t == selected ? C_GRIDS : C_OFF;
         cv_text(0, y, &UI_SMALL, d, lc, C_BG);
         if (now - trk[t].flash < 90u && !k->muted) cv_rect(10, y + 4, 3, 6, is_drum(t) ? C_KEY : C_PLAITS);
         for (uint32_t s = 0; s < 32u; s++) {
             int32_t x = 17 + (int32_t)s * 6;
-            if (s >= k->steps) { cv_rect(x + 1, y + 12, 3, 1, C_GRAPH); continue; }
+            if (s >= kit.steps) { cv_rect(x + 1, y + 12, 3, 1, C_GRAPH); continue; }
             uint8_t hit = step_hit(t, (uint8_t)s), here = playing && trk[t].step == s;
             uint16_t c = k->muted ? C_RULE : hit == 2 ? C_GRIDS : hit ? (t == selected ? C_KEY : C_OFF) : C_GRAPH;
             if (here) cv_rect(x - 1, y, 7, 14, C_RULE);
@@ -820,6 +823,7 @@ static void draw_home_rows(void)
         if (k->muted) put_str(v, "MUTED"); else fmt_pct(v, k->level);
         ui_row(t, l, v, k->muted ? C_OFF : t == selected ? C_GRIDS : C_KEY);
     }
+    fmt_pct(v, kit.chance); ui_row(3, "CHANCE", v, C_GRIDS);
 }
 
 /* --- EDIT: the selected voice, as it sounds (a scope that waits for a rising zero crossing) */
@@ -923,7 +927,7 @@ static void draw_lfo_rows(void)
         ui_row(0, "RATE", lfo_rate_names[k->alfo_rate], C_GRIDS);
         ui_row(1, "SHAPE", lfo_shape_names[k->alfo_shape], C_GRIDS);
         fmt_pct(v, k->alfo_depth); ui_row(2, "DEPTH", v, C_GRIDS);
-        ui_row(3, "TO", alfo_target_names[k->alfo_target], C_GRIDS);
+        ui_row(3, "TO", "FILL", C_GRIDS);
         return;
     }
     ui_row(0, "RATE", lfo_rate_names[k->lfo_rate], C_PLAITS);
@@ -936,23 +940,18 @@ static void draw_lfo_rows(void)
  * step belongs to the groove (bar height), the FILL line it must reach, the steps that play */
 static void draw_map_pic(void)
 {
-    const track_t *k = &kit.t[selected];
     cv_begin(UI_WIDTH, PIC_H, C_BG);
     for (int32_t i = 0; i < 5; i++)
         for (int32_t j = 0; j < 5; j++) cv_rect(4 + i * 13, 4 + j * 13, 2, 2, C_OFF);
-    for (uint32_t t = 0; t < TRACKS; t++) {     /* the other tracks: where they are, dim */
-        if (t == selected || kit.t[t].muted) continue;
-        cv_rect(4 + kit.t[t].map_x * 52 / 100, 4 + kit.t[t].map_y * 52 / 100, 3, 3, C_GRIDS_DIM);
-    }
-    int32_t mx = 5 + grid_at(selected, ALFO_MAP_X) * 52 / 100, my = 5 + grid_at(selected, ALFO_MAP_Y) * 52 / 100;   /* (with LFO ARP) */
+    int32_t mx = 5 + kit.map_x * 52 / 100, my = 5 + kit.map_y * 52 / 100;
     cv_rect(mx, 0, 1, PIC_H, C_GRIDS_DIM);
     cv_rect(0, my, 62, 1, C_GRIDS_DIM);
     cv_rect(mx - 2, my - 2, 5, 5, C_GRIDS);
-    uint8_t x = map255(grid_at(selected, ALFO_MAP_X)), y = map255(grid_at(selected, ALFO_MAP_Y)), th = (uint8_t)~map255(grid_at(selected, ALFO_FILL));
+    uint8_t x = map255(kit.map_x), y = map255(kit.map_y), th = (uint8_t)~map255(fill_at(selected));   /* (FILL with LFO ARP) */
     int32_t base = 72, h = PIC_H - 4;
     for (uint32_t s = 0; s < 32u; s++) {
         int32_t bx = base + (int32_t)s * 4 + (int32_t)(s / 8u);
-        if (s >= k->steps) { cv_rect(bx, PIC_H - 2, 3, 1, C_GRAPH); continue; }
+        if (s >= kit.steps) { cv_rect(bx, PIC_H - 2, 3, 1, C_GRAPH); continue; }
         uint8_t lv = grids_level((uint8_t)s, track_lane[selected], x, y);
         uint8_t hit = step_hit(selected, (uint8_t)s);
         int32_t bh = 1 + lv * (h - 1) / 255;
@@ -969,38 +968,43 @@ static void draw_arp_rows(void)
 {
     const track_t *k = &kit.t[selected];
     char v[12], l[16];
-    (void)l;
-    fmt_pct(v, k->map_x); ui_row(0, "MAP X", v, C_GRIDS);
-    fmt_pct(v, k->map_y); ui_row(1, "MAP Y", v, C_GRIDS);
-    fmt_pct(v, k->chaos); ui_row(2, "CHAOS", v, C_GRIDS);
-    fmt_pct(v, k->fill); ui_row(3, "FILL", v, C_GRIDS);
+    fmt_pct(v, kit.map_x); ui_row(0, "MAP X", v, C_GRIDS);
+    fmt_pct(v, kit.map_y); ui_row(1, "MAP Y", v, C_GRIDS);
+    fmt_pct(v, kit.chaos); ui_row(2, "CHAOS", v, C_GRIDS);
+    put_num(put_str(l, "FILL "), selected + 1, 0);
+    fmt_pct(v, k->fill); ui_row(3, l, v, C_GRIDS);
 }
 
-/* --- SEQ: the selected track's 32 steps. A note: a bar at its pitch; a rest: a dot. Lit: Grids plays this step
- * now (bright: it is heard; dim: it waits for a hit). The line under them: Grids' hits. Red: where REC writes. */
+/* --- SEQ: the line, 32 steps that every synth track plays from. A note: a bar at its pitch; a rest: a dot. Bright:
+ * a synth track's Grids hit falls on it (it is heard); dim: it waits. Under it, the three tracks' hits (the synth
+ * tracks' bright). Red: where REC writes. */
 static void draw_seq_pic(void)
 {
-    const track_t *k = &kit.t[selected];
     cv_begin(UI_WIDTH, PIC_H, C_BG);
-    int32_t lo = 127, hi = 0, drum = is_drum(selected);
-    for (uint32_t s = 0; s < k->steps; s++) {
-        uint8_t n = k->seq[s];
+    int32_t lo = 127, hi = 0;
+    for (uint32_t s = 0; s < kit.steps; s++) {
+        uint8_t n = kit.seq[s];
         if (n == REST) continue;
         lo = n < lo ? n : lo; hi = n > hi ? n : hi;
     }
     if (hi - lo < 12) { int32_t c = (lo + hi) / 2; lo = c - 6; hi = c + 6; }
+    uint8_t now_step = playing ? seq_step_now(0) : 0xFF, wr = rec ? (rec_live ? now_step : rec_pos) : 0xFF;
     for (uint32_t s = 0; s < STEPS; s++) {
         int32_t x = 9 + (int32_t)s * 6;
-        if (s >= k->steps) { cv_rect(x, 52, 4, 1, C_GRAPH); continue; }
-        uint8_t hit = step_hit(selected, (uint8_t)s), here = playing && trk[selected].step == s;
-        if (rec && s == rec_pos) { cv_rect(x, 0, 4, 3, C_REC); cv_rect(x + 1, 4, 2, 40, C_GRAPH); }
-        uint8_t n = drum ? 60 : k->seq[s];
-        if (n == REST) cv_rect(x + 1, 40, 2, 2, here ? C_KEY : C_RULE);
-        else {
-            int32_t y = drum ? 20 : 38 - (n - lo) * 34 / (hi - lo);
-            cv_rect(x, y, 4, 4, here && hit ? C_KEY : hit ? C_PLAITS : C_PLAITS_DIM);
+        if (s >= kit.steps) { cv_rect(x, 50, 4, 1, C_GRAPH); continue; }
+        uint8_t heard = 0;
+        for (uint32_t t = 0; t < TRACKS; t++) {
+            uint8_t hit = step_hit(t, (uint8_t)s);
+            if (hit && !is_drum(t) && !kit.t[t].muted) heard = 1;
+            cv_rect(x, 46 + (int32_t)t * 5, 4, hit ? 3 : 1, hit ? (is_drum(t) ? C_GRIDS_DIM : C_GRIDS) : C_GRAPH);
         }
-        cv_rect(x, 50, 4, hit == 2 ? 6 : hit ? 4 : 1, hit ? C_GRIDS : C_GRAPH);
+        if (s == wr) { cv_rect(x, 0, 4, 3, C_REC); cv_rect(x + 1, 4, 2, 36, C_GRAPH); }
+        uint8_t n = kit.seq[s], here = s == now_step;
+        if (n == REST) cv_rect(x + 1, 38, 2, 2, here ? C_KEY : C_RULE);
+        else {
+            int32_t y = 36 - (n - lo) * 32 / (hi - lo);
+            cv_rect(x, y, 4, 4, here && heard ? C_KEY : heard ? C_PLAITS : C_PLAITS_DIM);
+        }
     }
     cv_blit(UI_LEFT, PIC_Y);
 }
@@ -1009,8 +1013,10 @@ static void draw_seq_rows(void)
 {
     const track_t *k = &kit.t[selected];
     char v[16];
-    put_num(v, k->steps, 0); ui_row(0, "STEPS", v, C_GRIDS);
-    ui_row(1, "RATE", rate_names[k->rate], C_GRIDS);
+    char l[12];
+    put_num(v, kit.steps, 0); ui_row(0, "STEPS", v, C_GRIDS);
+    put_num(put_str(l, "RATE "), selected + 1, 0);
+    ui_row(1, l, rate_names[k->rate], C_GRIDS);
     ui_row(2, "SCALE", scales[kit.scale].name, C_GRIDS);
     ui_row(3, "ROOT", root_names[kit.root], C_GRIDS);
 }
@@ -1082,6 +1088,7 @@ static void edit_page(uint8_t page, const int32_t s[4])
     switch (page) {
     case P_HOME:
         for (uint32_t t = 0; t < TRACKS; t++) kit.t[t].level = pct(kit.t[t].level, s[t]);
+        kit.chance = pct(kit.chance, s[3]);
         break;
     case P_EDIT:
         k->harmonics = pct(k->harmonics, s[0]); k->timbre = pct(k->timbre, s[1]); k->morph = pct(k->morph, s[2]);
@@ -1097,7 +1104,6 @@ static void edit_page(uint8_t page, const int32_t s[4])
             k->alfo_rate = (uint8_t)step_clamp(k->alfo_rate, s[0], 0, LFO_RATES - 1);
             k->alfo_shape = (uint8_t)step_clamp(k->alfo_shape, s[1], 0, LFO_SHAPES - 1);
             k->alfo_depth = pct(k->alfo_depth, s[2]);
-            k->alfo_target = (uint8_t)step_clamp(k->alfo_target, s[3], 0, ALFO_TARGETS - 1);
             break;
         }
         k->lfo_rate = (uint8_t)step_clamp(k->lfo_rate, s[0], 0, LFO_RATES - 1);
@@ -1106,11 +1112,11 @@ static void edit_page(uint8_t page, const int32_t s[4])
         k->lfo_target = (uint8_t)step_clamp(k->lfo_target, s[3], 0, LFO_TARGETS - 1);
         break;
     case P_ARP:
-        k->map_x = pct(k->map_x, s[0]); k->map_y = pct(k->map_y, s[1]);
-        k->chaos = pct(k->chaos, s[2]); k->fill = pct(k->fill, s[3]);
+        kit.map_x = pct(kit.map_x, s[0]); kit.map_y = pct(kit.map_y, s[1]);
+        kit.chaos = pct(kit.chaos, s[2]); k->fill = pct(k->fill, s[3]);
         break;
     case P_SEQ:
-        k->steps = (uint8_t)step_clamp(k->steps, s[0], 1, STEPS);
+        kit.steps = (uint8_t)step_clamp(kit.steps, s[0], 1, STEPS);
         if (s[1]) {
             k->rate = (uint8_t)step_clamp(k->rate, s[1], 0, RATES - 1);
             track_rebase(selected);
@@ -1152,7 +1158,7 @@ static const char *page_title(uint8_t page, char *b)
     switch (page) {
     case P_HOME: put_str(put_num(put_str(b, "HOME  "), selected + 1, 0), playing ? " PLAY" : ""); return b;
     case P_ARP: put_num(put_str(b, "ARP  GRIDS "), selected + 1, 0); return b;
-    case P_SEQ: p = put_num(put_str(b, rec ? "SEQ  REC " : "SEQ  "), selected + 1, 0); (void)p; return b;
+    case P_SEQ: p = put_num(put_str(b, rec ? (rec_live ? "SEQ LIVE " : "SEQ  REC ") : "SEQ  "), selected + 1, 0); (void)p; return b;
     case P_EDIT: put_str(put_num(put_str(b, "EDIT  "), selected + 1, 0), ""); return b;
     case P_ENV: put_num(put_str(b, "ENV  "), selected + 1, 0); return b;
     case P_LFO: put_num(put_str(b, lfo_arp ? "LFO ARP " : "LFO EDIT "), selected + 1, 0); return b;
@@ -1175,10 +1181,11 @@ static void draw_footer(uint8_t page)
     case P_EDIT: put_str(put_str(b, "ALGO: "), engine_names[k->engine]); ui_footer(b, C_OFF); break;
     case P_ENV: ui_footer(is_drum(selected) ? "THE DRUM HAS ITS OWN DECAY" : "PLAITS: LPG AND DECAY", C_OFF); break;
     case P_LFO: ui_footer(lfo_arp ? "LFO AGAIN: LFO EDIT" : "LFO AGAIN: LFO ARP", C_OFF); break;
-    case P_ARP: ui_footer("SELECT: ANOTHER TRACK'S GROOVE", C_OFF); break;
+    case P_ARP: ui_footer("SELECT: ANOTHER TRACK'S FILL", C_OFF); break;
     case P_SEQ:
-        if (rec) { put_str(put_num(put_str(b, "STEP "), rec_pos + 1, 0), "  KEY: NOTE  SEQ: REST"); ui_footer(b, C_REC); }
-        else ui_footer(is_drum(selected) ? "A DRUM: GRIDS IS ITS SEQUENCE" : "REC: WRITE THE STEPS", C_OFF);
+        if (rec && rec_live) ui_footer("LIVE: PLAY, OR REST  REC: END", C_REC);
+        else if (rec) { put_str(put_num(put_str(b, "STEP "), rec_pos + 1, 0), "  KEY: NOTE  SEQ: REST"); ui_footer(b, C_REC); }
+        else ui_footer(playing ? "REC: RECORD LIVE" : "REC: WRITE THE STEPS", C_OFF);
         break;
     case P_FX: put_str(put_str(b, "ALGO: "), ring_model_names[kit.ring_model]); ui_footer(b, C_OFF); break;
     default: ui_footer("MASTER KNOB: VOLUME", C_OFF); break;
@@ -1213,16 +1220,17 @@ static uint32_t page_state(uint8_t page, uint32_t now)
     MIX(selected); MIX(playing);
     switch (page) {
     case P_HOME:
-        for (uint32_t t = 0; t < TRACKS; t++) { MIX(trk[t].step); MIX(trk[t].perturb); MIX(now - trk[t].flash < 90u); MIX(kit.t[t].fill); MIX(kit.t[t].steps); MIX(kit.t[t].muted); MIX(kit.t[t].map_x); MIX(kit.t[t].map_y); for (uint32_t w = 0; w < ALFO_TARGETS; w++) MIX(grid_mod[t][w]); }
+        for (uint32_t t = 0; t < TRACKS; t++) { MIX(trk[t].step); MIX(trk[t].perturb); MIX(now - trk[t].flash < 90u); MIX(fill_at(t)); MIX(kit.t[t].muted); }
+        MIX(kit.map_x); MIX(kit.map_y); MIX(kit.steps);
         break;
     case P_EDIT: MIX(now / 50u); break;
     case P_ENV: MIX(kit.t[selected].decay); MIX(kit.t[selected].colour); break;
     case P_LFO: MIX(now / 40u); MIX(lfo_arp); MIX(kit.t[selected].lfo_shape); MIX(kit.t[selected].lfo_depth); MIX(kit.t[selected].alfo_shape); MIX(kit.t[selected].alfo_depth); break;
-    case P_ARP: for (uint32_t w = 0; w < ALFO_TARGETS; w++) MIX(grid_mod[selected][w]);
-        for (uint32_t t = 0; t < TRACKS; t++) { MIX(kit.t[t].map_x); MIX(kit.t[t].map_y); MIX(kit.t[t].muted); } MIX(kit.t[selected].fill); MIX(kit.t[selected].steps); MIX(trk[selected].perturb); MIX(trk[selected].step); break;
+    case P_ARP: MIX(kit.map_x); MIX(kit.map_y); MIX(fill_at(selected)); MIX(kit.steps); MIX(trk[selected].perturb); MIX(trk[selected].step); break;
     case P_SEQ:
-        MIX(trk[selected].step); MIX(trk[selected].perturb); MIX(rec); MIX(rec_pos); MIX(kit.t[selected].fill); MIX(kit.t[selected].map_x); MIX(kit.t[selected].map_y); MIX(kit.t[selected].steps); MIX(kit.t[selected].engine); MIX(kit.t[selected].pitch);
-        for (uint32_t i = 0; i < STEPS; i++) MIX(kit.t[selected].seq[i]);
+        MIX(playing ? seq_step_now(0) : 0xFF); MIX(rec); MIX(rec_live); MIX(rec_pos); MIX(kit.map_x); MIX(kit.map_y); MIX(kit.steps);
+        for (uint32_t t = 0; t < TRACKS; t++) { MIX(fill_at(t)); MIX(trk[t].perturb); MIX(kit.t[t].engine); MIX(kit.t[t].muted); }
+        for (uint32_t i = 0; i < STEPS; i++) MIX(kit.seq[i]);
         break;
     case P_FX: MIX(rings.configured); MIX(rings.level > 2000); MIX(kit.ring_model); MIX(rings.note >> 8); break;
     default: MIX(clk.tick / 24u); MIX(kit.swing); break;
@@ -1236,13 +1244,13 @@ static uint32_t row_state(uint8_t page)
     const track_t *k = &kit.t[selected];
     MIX(selected);
     switch (page) {
-    case P_HOME: for (uint32_t t = 0; t < TRACKS; t++) { MIX(kit.t[t].level); MIX(kit.t[t].engine); MIX(kit.t[t].muted); } break;
+    case P_HOME: for (uint32_t t = 0; t < TRACKS; t++) { MIX(kit.t[t].level); MIX(kit.t[t].engine); MIX(kit.t[t].muted); } MIX(kit.chance); break;
     case P_EDIT: MIX(k->engine); MIX(k->harmonics); MIX(k->timbre); MIX(k->morph); MIX(k->pitch); break;
     case P_ENV: MIX(k->decay); MIX(k->colour); MIX(k->env_timbre); MIX(k->env_morph); break;
     case P_LFO: MIX(lfo_arp); MIX(k->lfo_rate); MIX(k->lfo_shape); MIX(k->lfo_depth); MIX(k->lfo_target); MIX(k->engine);
-        MIX(k->alfo_rate); MIX(k->alfo_shape); MIX(k->alfo_depth); MIX(k->alfo_target); break;
-    case P_ARP: MIX(k->map_x); MIX(k->map_y); MIX(k->chaos); MIX(k->fill); break;
-    case P_SEQ: MIX(k->steps); MIX(k->rate); MIX(kit.scale); MIX(kit.root); break;
+        MIX(k->alfo_rate); MIX(k->alfo_shape); MIX(k->alfo_depth); break;
+    case P_ARP: MIX(kit.map_x); MIX(kit.map_y); MIX(kit.chaos); MIX(k->fill); break;
+    case P_SEQ: MIX(kit.steps); MIX(k->rate); MIX(kit.scale); MIX(kit.root); break;
     case P_FX: MIX(kit.structure); MIX(kit.brightness); MIX(kit.damping); MIX(k->send); break;
     default: MIX(kit.bpm); MIX(kit.swing); MIX(kit.reverb); MIX(kit.rings_wet); MIX(external_clock() ? external_bpm_value : 0); break;
     }
@@ -1319,7 +1327,7 @@ static void app_main(void)
                 uint8_t to = button_page(i);
                 if (i == BTN_EDIT) edit_held_on_edit = page == P_EDIT;
                 if (i == BTN_LFO) lfo_arp = page == P_LFO ? !lfo_arp : 0;   /* LFO EDIT, LFO ARP, LFO EDIT ... */
-                if (i == BTN_SEQ && rec == 1) rec_write(REST);   /* recording: SEQ writes a rest */
+                if (i == BTN_SEQ && rec == 1 && !rec_live) rec_write(REST);   /* step by step: SEQ writes a rest */
                 else if (to != 0xFF) page = to;
             }
             if (i == BTN_EDIT && (held & bit) && !(long_done & bit) && edit_held_on_edit && page == P_EDIT &&
@@ -1336,11 +1344,11 @@ static void app_main(void)
                     apply_kit();
                     say("ALL TRACKS ON");
                 }
-                if (i == BTN_REC && !is_drum(selected)) {   /* hold REC: every step a rest */
-                    memset(kit.t[selected].seq, REST, STEPS);
-                    rec = 0;
-                    say("ALL STEPS: REST");
-                }
+            }
+            if (i == BTN_REC && (held & bit) && !(long_done & bit) && now - held_since[i] >= 300u && !(b & bit)) {
+                long_done |= (uint16_t)bit;     /* hold REC 300 ms: the line erased (recording or not) */
+                memset(kit.seq, REST, STEPS);
+                say("LINE ERASED");
             }
             if ((rel & bit) && !(long_done & bit)) {
                 if (i == BTN_PLAY) transport(!playing);
@@ -1352,9 +1360,8 @@ static void app_main(void)
                     say(msg);
                 }
                 if (i == BTN_REC) {
-                    if (rec) { rec = 0; say("STEPS WRITTEN"); }
-                    else if (is_drum(selected)) say("DRUMS HAVE NO NOTES");
-                    else { rec = 1; rec_pos = 0; page = P_SEQ; }
+                    if (rec) { rec = 0; say(rec_live ? "RECORDED" : "STEPS WRITTEN"); }
+                    else { rec = 1; rec_pos = 0; rec_live = playing; live_pending = 0; page = P_SEQ; }
                 }
             }
         }

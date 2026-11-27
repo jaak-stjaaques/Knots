@@ -318,14 +318,14 @@ def main():
         BOARD_DEFS[BOARD] = [*BOARD_DEFS[BOARD], f'-DSMK_MODEL="{MODELS[model]}"']
         suffix += "-" + model
     PRODUCT = FM1_PRODUCT if BOARD == "fm1" else MODELS[model] + "_990"
-    name = f"knots_{VERSION}.fwsc" if BOARD == "fm1" else f"dinghy{suffix}.fwsc"
+    name = f"knots-3tr_{VERSION}.fwsc" if BOARD == "fm1" else f"dinghy{suffix}.fwsc"
     if a.release:
         m = re.fullmatch(r"(\d)\.(\d)(\.\d)?(-[A-Za-z0-9]+)?", a.release)
         if not m:
             raise SystemExit(f"--release {a.release}: use X.Y, X.Y.Z or X.Y-suffix, one digit each")
         VERSION = m[1] + "." + m[2] + (m[3] or "")
         if BOARD == "fm1":
-            name = f"knots_{a.release}.fwsc"
+            name = f"knots-3tr_{a.release}.fwsc"
         else:
             PRODUCT = MODELS[model] + "_99" + m[2]
             name = f"dinghy-{a.release}{suffix}.fwsc"

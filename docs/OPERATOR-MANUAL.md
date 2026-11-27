@@ -1,6 +1,10 @@
-# KNOTS operator manual
+# KNOTS operator manual — three-track version (knots-3tr)
 
-KNOTS is a four-track groovebox made of three Mutable Instruments modules by Émilie Gillet:
+> This is the **three-track** KNOTS, as Grids: track 1 plays Grids' kick part, track 2 its snare part, track 3 its
+> hats part, each with any Plaits engine. MAP X, MAP Y and CHAOS are shared; FILL is per track. All synth tracks
+> play from **one line** of 32 steps.
+
+KNOTS is a groovebox made of three Mutable Instruments modules by Émilie Gillet:
 **GRIDS** makes the rhythm, **PLAITS** is every voice, **RINGS** is the effect.
 
 ```
@@ -17,15 +21,15 @@ Amber is Grids, coral is Plaits, teal is Rings.
 
 | Control | What it does |
 | --- | --- |
-| **PLAY** | Start / stop. All four tracks start together on their first step. |
-| **SELECT** (encoder) | The track the pages edit: 1 to 4. |
+| **PLAY** | Start / stop. All three tracks start together on their first step. |
+| **SELECT** (encoder) | The track the pages edit: 1 to 3. |
 | **ALGORITHM** (encoder) | The selected track's Plaits engine. On the FX page: Rings' model. |
 | **PRESETS** (encoder) | The kit: 8 to start from, then USER 1 to 8. |
-| **SAVE** | The kit (all four tracks, their notes, the map, Rings, the tempo) into a USER slot: the one loaded, or the last one used. |
+| **SAVE** | The kit (the three tracks, the line, the map, Rings, the tempo) into a USER slot: the one loaded, or the last one used. |
 | **SEL** | Mute / unmute the selected track. Hold: all tracks on. |
 | **LFO** | The LFO page; pressed again there: LFO EDIT ↔ LFO ARP. |
 | **EDIT** (hold 300 ms, on the EDIT page) | The selected track's sound at random: EDIT, ENV and LFO. |
-| **REC** | Write the selected synth track's steps from step 1: each key is the next step's note, **SEQ** a rest. It ends after the last step, or press REC again. Hold REC: every step a rest. |
+| **REC** | Stopped: write the line step by step (a key: a note, **SEQ**: a rest). Playing: record live. Hold 300 ms: erase the line. |
 | **OCT− / OCT+** | The keys' octave (also while recording). |
 | **Keys** | Play the selected track: a synth on the scale, a drum tuned around C4. |
 | **MASTER** | Volume. |
@@ -33,24 +37,25 @@ Amber is Grids, coral is Plaits, teal is Rings.
 
 ## How a note happens
 
-1. **Grids** decides *when*. Its 25 grooves (measured from real drummers) sit on a 5 × 5 map; each track has its own
-   place on it. Every step of a groove has a level: how much it belongs to the groove. Each track follows one part:
-   track 1 the kick, 2 the snare, 3 the hats, 4 the kick. It plays the steps whose level is above its **FILL**
-   line; steps far above it are **accents**.
-2. **The track** decides *what*. A drum plays its own pitch. A synth plays the note written on the step Grids hits:
-   a rest there stays silent. Move MAP X and Y and Grids hits other steps: you hear other notes of the same 32.
-   The notes are moved onto the kit's **SCALE**, from its **ROOT**.
-3. **Plaits** makes the sound: the trigger pings its low-pass gate and starts its envelope.
-4. **Rings** rings with what each track **SENDs** it, tuned to the last note a synth track played.
+1. **Grids** decides *when*. Its 25 grooves sit on a 5 × 5 map; MAP X and MAP Y (shared) choose the groove, CHAOS
+   (shared) shakes it. Track 1 plays its kick part, track 2 its snare part, track 3 its hats part: the steps whose
+   level is above the track's **FILL** line (accents far above it). **CHANCE** (HOME, knob 4) lets that share of the
+   hits play: 100 % all of them, 0 % none.
+2. **The line** decides *what*, for every synth track: the note on the step Grids hits (a rest: silence). Three
+   ANALOG tracks play notes of the same line, each on its own hits; on a step they share, the same note. A drum
+   plays its own pitch. The notes are moved onto the kit's **SCALE**, from its **ROOT**; each track's TRANSPOSE
+   moves its own notes (one line: bass, middle and top).
+3. **Plaits** makes the sound; **Rings** rings with what each track sends it.
 
 ## The pages
 
 ### HOME — the groove
-The four tracks, their 32 steps as Grids plays them this time round (amber: accents), the playhead.
+The three tracks, their 32 steps as Grids plays them this time round (amber: accents), the playhead.
 
 | Knob | |
 | --- | --- |
-| 1–4 | Level of track 1–4 |
+| 1–3 | Level of track 1–3 |
+| 4 CHANCE | How many of Grids' hits play, on all tracks: 100 % all, 0 % none |
 
 ### EDIT — Plaits (coral)
 The selected voice as it sounds. **ALGORITHM** picks its engine. Knobs 1–3 are Plaits' HARMONICS, TIMBRE and MORPH,
@@ -89,49 +94,43 @@ The note's level over 0.9 s, as Plaits' low-pass gate opens and closes.
 Drums have their own envelopes (their DECAY is EDIT's knob 3); ENV > TIMBRE and > MORPH still work on them.
 
 ### LFO — two a track, in time with the tempo
-Press **LFO** again to switch: **LFO EDIT** (coral: the sound) → **LFO ARP** (amber: Grids) → LFO EDIT ...
-The picture: two cycles of the wave, and where it is now.
+Press **LFO** again to switch: **LFO EDIT** (coral: the sound) ↔ **LFO ARP** (amber: the track's FILL).
 
 | Knob | LFO EDIT | LFO ARP |
 | --- | --- | --- |
 | 1 RATE | 16 BARS … 1/16 | 16 BARS … 1/16 |
-| 2 SHAPE | SINE, TRIANGLE, RAMP UP, RAMP DOWN, SQUARE (Tides' shapes), RANDOM, DRIFT (Marbles-like: a new random value each cycle, stepped or gliding) | the same |
-| 3 DEPTH | 0 … 100 % | 0 … 100 % (100 %: ± 50 % on its target) |
-| 4 TO | HARMONICS, TIMBRE, MORPH (shown by their names in that engine), PITCH (± an octave), LEVEL | MAP X, MAP Y, CHAOS, FILL |
+| 2 SHAPE | SINE, TRIANGLE, RAMP UP, RAMP DOWN, SQUARE, RANDOM, DRIFT | the same |
+| 3 DEPTH | 0 … 100 % | 0 … 100 % (100 %: ± 50 % on FILL) |
+| 4 TO | HARMONICS, TIMBRE, MORPH, PITCH, LEVEL | FILL |
 
-LFO ARP moves where the track reads Grids: its groove (and so which of its steps are heard) changes as it goes. The
-ARP page's map shows the moving position.
-
-### ARP — Grids (amber), for the selected track
-Left: the map; the bright cursor is the selected track, the dim dots the other tracks. Right: the selected track's
-32 steps; the bars are each step's level, the dotted line is its FILL. Bright bars play, amber ones are accents, the
-red one plays now. Turn **SELECT** to set another track's groove.
+### ARP — Grids (amber)
+Left: the map and where X and Y are. Right: the selected track's 32 steps; the bars are each step's level, the
+dotted line its FILL. Bright bars play, amber ones are accents, the red one plays now.
 
 | Knob | |
 | --- | --- |
-| 1 MAP X | Across the map |
-| 2 MAP Y | Down the map |
-| 3 CHAOS | A random amount on every step, new each time round: the groove breathes |
-| 4 FILL | Density |
+| 1 MAP X | Across the map (all tracks) |
+| 2 MAP Y | Down the map (all tracks) |
+| 3 CHAOS | A random amount on every step, new each time round (all tracks) |
+| 4 FILL n | The selected track's density (SELECT: another track) |
 
-Every track has its own MAP X, MAP Y, CHAOS and FILL. A kit starts with all four on the same spot (one groove,
-read four ways); move a track away and it plays a groove of its own.
-
-### SEQ — the selected track's steps
-A synth track's 32 steps: a note is a bar at its pitch, a rest a dot. Bright: Grids hits that step (you hear it);
-dim: it waits for a hit. The line under them: Grids' hits (taller: accents). While recording, the red mark is the
-step REC writes next. **SELECT** picks the track.
+### SEQ — the line
+The line every synth track plays from: a note is a bar at its pitch, a rest a dot. Bright: a synth track's hit falls
+on it (you hear it); dim: it waits. Under it, the three tracks' hits (synth tracks bright). Red: where REC writes.
 
 | Knob | |
 | --- | --- |
-| 1 STEPS | 1 … 32: shorter loops drift against the others |
-| 2 RATE | HALF, NORMAL, DOUBLE |
-| 3 SCALE | For every synth track: CHROMATIC, MAJOR, MINOR, the pentatonics, BLUES, the modes, and exotic ones (Japanese, Indonesian, ragas, Hungarian, Persian, just intonation, the harmonic series ...) |
+| 1 STEPS | 1 … 32: the line's length (and Grids' loop) |
+| 2 RATE n | The selected track's speed: HALF, NORMAL, DOUBLE |
+| 3 SCALE | For every synth track (typical and exotic scales) |
 | 4 ROOT | For every synth track: C … B (the keys don't change it) |
 
-To write the steps: **REC**, then a key for a note or **SEQ** for a rest, step after step (OCT− and OCT+ change the
-keys' octave as you go). It stops after the last step. Hold **REC** to make every step a rest (silence).
-A drum track has no steps to write: Grids is its sequence.
+**Recording**
+- **PLAY stopped, REC:** step by step from step 1: a key writes a note, **SEQ** a rest. It ends after the last step.
+- **Playing, REC: live.** Every step that goes by is written: the key you hold then, else a rest. A key pressed late
+  in a step lands on the next. You hear what you play (on the selected track, or the first synth track). REC again
+  ends it.
+- **Hold REC 300 ms:** the line erased (all rests), recording or not.
 
 ### FX — Rings (teal)
 Rings' partials (or strings) on a frequency line, and the note it is tuned to. **ALGORITHM** picks the model:
@@ -167,7 +166,7 @@ SAVE puts yours there.
 
 ## MIDI
 In (USB and the TRS jack): notes play the keys' part on the selected track; clock, START, STOP and CONTINUE.
-Out (USB): every hit as a note, track 1 to 4 on channels 1 to 4.
+Out (USB): every hit as a note, track 1 to 3 on channels 1 to 3.
 
 ## Sound and CPU
 Everything runs at 22.05 kHz and is brought back to 44.1 kHz by a small interpolator; voices that have gone quiet
