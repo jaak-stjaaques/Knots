@@ -23,6 +23,7 @@ Amber is Grids, coral is Plaits, teal is Rings.
 | **PRESETS** (encoder) | The kit: 8 to start from, then USER 1 to 8. |
 | **SAVE** | The kit (all four tracks, their notes, the map, Rings, the tempo) into a USER slot: the one loaded, or the last one used. |
 | **SEL** | Mute / unmute the selected track. Hold: all tracks on. |
+| **EDIT** (hold 300 ms, on the EDIT page) | The selected track's sound at random: EDIT, ENV and LFO. |
 | **REC** | Write the selected synth track's steps from step 1: each key is the next step's note, **SEQ** a rest. It ends after the last step, or press REC again. Hold REC: every step a rest. |
 | **OCT− / OCT+** | The keys' octave (also while recording). |
 | **Keys** | Play the selected track: a synth on the scale, a drum tuned around C4. |
@@ -69,6 +70,10 @@ named for what they do in that engine:
 | HI-HAT | NOISE | TONE | DECAY |
 
 Knob 4: **TRANSPOSE** (a synth: its notes, in semitones) or **TUNE** (a drum: its pitch).
+
+**Hold EDIT (300 ms) on the EDIT page: a new sound.** The selected track's HARMONICS, TIMBRE, MORPH, its ENV
+(DECAY, LPG, ENV > TIMBRE, ENV > MORPH) and its LFO (RATE, SHAPE, DEPTH, TO) at random, in useful ranges. Its engine,
+notes, TRANSPOSE or TUNE, level and send stay. Pressing EDIT on another page only opens the EDIT page.
 
 ### ENV — Plaits' envelope
 The note's level over 0.9 s, as Plaits' low-pass gate opens and closes.

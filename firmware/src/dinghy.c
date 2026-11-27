@@ -1140,6 +1140,26 @@ static void draw_footer(uint8_t page)
     }
 }
 
+/* Hold EDIT on the EDIT page: the selected track's sound at random (its engine stays, and so do its notes, its
+ * TRANSPOSE or TUNE, its level and its send): HARMONICS, TIMBRE, MORPH; ENV; the LFO. Kept in useful ranges. */
+static int32_t rnd_in(int32_t lo, int32_t hi) { return lo + (int32_t)((rnd() >> 8) % (uint32_t)(hi - lo + 1)); }
+static void randomise_sound(uint32_t t)
+{
+    track_t *k = &kit.t[t];
+    k->harmonics = (uint8_t)rnd_in(0, 100);
+    k->timbre = (uint8_t)rnd_in(0, 100);
+    k->morph = (uint8_t)rnd_in(is_drum(t) ? 10 : 0, is_drum(t) ? 80 : 100);   /* (a drum's MORPH is its decay) */
+    k->decay = (uint8_t)rnd_in(10, 90);
+    k->colour = (uint8_t)rnd_in(0, 100);
+    k->env_timbre = (int8_t)rnd_in(-60, 60);
+    k->env_morph = (int8_t)rnd_in(-60, 60);
+    k->lfo_rate = (uint8_t)rnd_in(0, LFO_RATES - 1);
+    k->lfo_shape = (uint8_t)rnd_in(0, LFO_SHAPES - 1);
+    k->lfo_depth = (uint8_t)rnd_in(0, 60);
+    k->lfo_target = (uint8_t)rnd_in(0, is_drum(t) ? LFO_MORPH : LFO_TARGETS - 1);   /* (a drum: not its pitch or level) */
+    apply_kit();
+}
+
 /* everything a page shows that can change, folded into one number: redraw when it changes */
 #define MIX(v) (h = (h ^ (uint32_t)(v)) * 16777619u)
 static uint32_t page_state(uint8_t page, uint32_t now)
@@ -1215,6 +1235,7 @@ static void app_main(void)
     uint32_t prev_keys = 0;
     uint32_t held_since[14] = {0};
     uint16_t long_done = 0;
+    uint8_t edit_held_on_edit = 0;              /* EDIT went down while the EDIT page was already showing */
     uint8_t page = P_HOME, drawn_page = 0xFF;
     uint32_t drawn_state = 0, drawn_rows = 0, drawn_footer = ~0u, title_state = ~0u, drawn_chain = ~0u;
     static char msg[32];
@@ -1249,8 +1270,16 @@ static void app_main(void)
                 held_since[i] = now;
                 long_done &= (uint16_t)~bit;
                 uint8_t to = button_page(i);
+                if (i == BTN_EDIT) edit_held_on_edit = page == P_EDIT;
                 if (i == BTN_SEQ && rec == 1) rec_write(REST);   /* recording: SEQ writes a rest */
                 else if (to != 0xFF) page = to;
+            }
+            if (i == BTN_EDIT && (held & bit) && !(long_done & bit) && edit_held_on_edit && page == P_EDIT &&
+                now - held_since[i] >= 300u && !(b & bit)) {   /* hold EDIT on EDIT: a new sound */
+                long_done |= (uint16_t)bit;
+                randomise_sound(selected);
+                put_str(put_num(put_str(msg, "TRACK "), selected + 1, 0), ": A NEW SOUND");
+                say(msg);
             }
             if ((held & bit) && !(long_done & bit) && now - held_since[i] >= 700u && !(b & bit)) {
                 long_done |= (uint16_t)bit;
