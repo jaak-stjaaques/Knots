@@ -107,7 +107,7 @@ static void string_configure(rstring_t *s, int32_t note, int32_t brightness, int
                              int32_t dispersion)
 {
     uint32_t inc = rinc(note);
-    if (inc < 0x40000u) inc = 0x40000u;
+    if (inc < (1u << 18)) inc = 1u << 18;
     int32_t delay_q8 = (int32_t)(0xFFFFFFFFu / (inc >> 8));                 /* samples x 256 */
     delay_q8 = clampi(delay_q8, 4 * 256, (int32_t)(STRING_LEN - 4u) * 256);
     int32_t f_q16 = (int32_t)(inc >> 16);
