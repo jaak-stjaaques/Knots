@@ -7,7 +7,7 @@
  *   RINGS (rings.h)    the effect: the tracks' SENDs ring a resonator tuned to the notes; then its reverb
  *
  *   KEYS -> NOTES ---------------------------.
- *   GRIDS map (X, Y, CHAOS) -> 4 tracks: LANE + FILL -> trigger -> PLAITS 1..4 -> MIX ----------> OUT
+ *   GRIDS map -> 4 tracks, each its own X, Y, CHAOS, LANE, FILL -> trigger -> PLAITS 1..4 -> MIX -> OUT
  *                                                                        `-> SEND -> RINGS -> REVERB --^
  *
  * The files: mi_dsp.h (the fixed-point kit: stmlib's filters and oscillators), plaits.h, grids.h, rings.h, this
@@ -53,11 +53,12 @@ typedef struct {
     uint8_t lane, fill, steps, rate, order;
     uint8_t level, send, muted;
     uint8_t n_notes, notes[NOTES_MAX];          /* MIDI notes (synths) */
+    uint8_t map_x, map_y, chaos;                /* where on Grids' map this track reads its groove */
 } track_t;
 
 typedef struct {
     track_t t[TRACKS];
-    uint8_t map_x, map_y, chaos;
+    uint8_t map_x, map_y, chaos;                /* (a factory kit's starting point for all four tracks) */
     uint8_t ring_model, structure, brightness, damping, position;
     uint8_t bpm, swing, reverb, rings_wet;
 } kit_t;
@@ -190,7 +191,7 @@ static uint8_t map255(uint8_t percent) { return (uint8_t)(percent * 255u / 100u)
 static uint8_t step_hit(uint32_t t, uint8_t step)   /* 0, 1 or 2 (accent), as this pass of Grids has it */
 {
     const track_t *k = &kit.t[t];
-    return grids_hit(step, k->lane, map255(kit.map_x), map255(kit.map_y), map255(k->fill), trk[t].perturb);
+    return grids_hit(step, k->lane, map255(k->map_x), map255(k->map_y), map255(k->fill), trk[t].perturb);
 }
 
 /* the next note of a synth track: its notes in ORDER */
@@ -252,7 +253,7 @@ static void step_fire(uint32_t t)
 {
     track_t *k = &kit.t[t];
     uint8_t s = (uint8_t)(trk[t].count % (k->steps ? k->steps : 32u));
-    if (s == 0) trk[t].perturb = grids_perturb(map255(kit.chaos), rnd());   /* CHAOS: new every pass */
+    if (s == 0) trk[t].perturb = grids_perturb(map255(k->chaos), rnd());   /* CHAOS: new every pass */
     trk[t].step = s;
     uint8_t hit = step_hit(t, s);
     if (hit && !k->muted) trigger(t, track_note(t), hit == 2);
@@ -440,7 +441,7 @@ static const kit_t factory[FACTORY] = {
      60, 75, 70, RM_MODAL, 60, 40, 55, 70, 94, 45, 30, 35},
 };
 static struct { uint32_t magic; kit_t user[USERS]; } store;
-#define KIT_MAGIC 0x4B4E5431u                   /* "KNT1" */
+#define KIT_MAGIC 0x4B4E5432u                   /* "KNT2": a map per track */
 #define KIT_BLOB 0u
 static uint8_t preset, last_user = FACTORY;
 
@@ -460,7 +461,7 @@ static int kit_ok(const kit_t *k)
             x->env_morph < -100 || x->env_morph > 100 || x->lfo_rate >= LFO_RATES || x->lfo_shape >= LFO_SHAPES ||
             x->lfo_depth > 100 || x->lfo_target >= LFO_TARGETS || x->lane >= LANES || x->fill > 100 || x->steps < 1 ||
             x->steps > 32 || x->rate >= RATES || x->order >= ORDERS || x->level > 100 || x->send > 100 ||
-            x->muted > 1 || x->n_notes > NOTES_MAX) return 0;
+            x->muted > 1 || x->n_notes > NOTES_MAX || x->map_x > 100 || x->map_y > 100 || x->chaos > 100) return 0;
         for (uint32_t i = 0; i < x->n_notes; i++) if (x->notes[i] > 127) return 0;
     }
     return k->map_x <= 100 && k->map_y <= 100 && k->chaos <= 100 && k->ring_model < RING_MODELS &&
@@ -473,7 +474,13 @@ static void preset_load(uint8_t p)
     if (p >= FACTORY + USERS) p = 0;
     preset = p;
     kit = p < FACTORY ? factory[p] : store.user[p - FACTORY];
-    if (!kit_ok(&kit)) kit = factory[p < FACTORY ? p : p - FACTORY];
+    if (p < FACTORY) for (uint32_t t = 0; t < TRACKS; t++) {   /* every track starts at the kit's place on the map */
+        kit.t[t].map_x = kit.map_x; kit.t[t].map_y = kit.map_y; kit.t[t].chaos = kit.chaos;
+    }
+    if (!kit_ok(&kit)) {
+        kit = factory[p < FACTORY ? p : p - FACTORY];
+        for (uint32_t t = 0; t < TRACKS; t++) { kit.t[t].map_x = kit.map_x; kit.t[t].map_y = kit.map_y; kit.t[t].chaos = kit.chaos; }
+    }
     if (p >= FACTORY) last_user = p;
     apply_kit();
 }
@@ -482,9 +489,9 @@ static void presets_init(void)
 {
     if (blob_load(KIT_BLOB, &store, sizeof store) < 0 || store.magic != KIT_MAGIC) {
         store.magic = KIT_MAGIC;
-        for (uint32_t i = 0; i < USERS; i++) store.user[i] = factory[i];
+        for (uint32_t i = 0; i < USERS; i++) { preset_load((uint8_t)i); store.user[i] = kit; }
     }
-    for (uint32_t i = 0; i < USERS; i++) if (!kit_ok(&store.user[i])) store.user[i] = factory[i];
+    for (uint32_t i = 0; i < USERS; i++) if (!kit_ok(&store.user[i])) { preset_load((uint8_t)i); store.user[i] = kit; }
 }
 
 /* ------------------------------------------------------------------------------------------- keys and MIDI in
@@ -838,11 +845,15 @@ static void draw_map_pic(void)
     cv_begin(UI_WIDTH, PIC_H, C_BG);
     for (int32_t i = 0; i < 5; i++)
         for (int32_t j = 0; j < 5; j++) cv_rect(4 + i * 13, 4 + j * 13, 2, 2, C_OFF);
-    int32_t mx = 5 + kit.map_x * 52 / 100, my = 5 + kit.map_y * 52 / 100;
+    for (uint32_t t = 0; t < TRACKS; t++) {     /* the other tracks: where they are, dim */
+        if (t == selected || kit.t[t].muted) continue;
+        cv_rect(4 + kit.t[t].map_x * 52 / 100, 4 + kit.t[t].map_y * 52 / 100, 3, 3, C_GRIDS_DIM);
+    }
+    int32_t mx = 5 + k->map_x * 52 / 100, my = 5 + k->map_y * 52 / 100;
     cv_rect(mx, 0, 1, PIC_H, C_GRIDS_DIM);
     cv_rect(0, my, 62, 1, C_GRIDS_DIM);
     cv_rect(mx - 2, my - 2, 5, 5, C_GRIDS);
-    uint8_t x = map255(kit.map_x), y = map255(kit.map_y), th = (uint8_t)~map255(k->fill);
+    uint8_t x = map255(k->map_x), y = map255(k->map_y), th = (uint8_t)~map255(k->fill);
     int32_t base = 72, h = PIC_H - 4;
     for (uint32_t s = 0; s < 32u; s++) {
         int32_t bx = base + (int32_t)s * 4 + (int32_t)(s / 8u);
@@ -863,11 +874,11 @@ static void draw_arp_rows(void)
 {
     const track_t *k = &kit.t[selected];
     char v[12], l[16];
-    fmt_pct(v, kit.map_x); ui_row(0, "MAP X", v, C_GRIDS);
-    fmt_pct(v, kit.map_y); ui_row(1, "MAP Y", v, C_GRIDS);
-    fmt_pct(v, kit.chaos); ui_row(2, "CHAOS", v, C_GRIDS);
-    put_num(put_str(l, "FILL "), selected + 1, 0);
-    fmt_pct(v, k->fill); ui_row(3, l, v, C_GRIDS);
+    (void)l;
+    fmt_pct(v, k->map_x); ui_row(0, "MAP X", v, C_GRIDS);
+    fmt_pct(v, k->map_y); ui_row(1, "MAP Y", v, C_GRIDS);
+    fmt_pct(v, k->chaos); ui_row(2, "CHAOS", v, C_GRIDS);
+    fmt_pct(v, k->fill); ui_row(3, "FILL", v, C_GRIDS);
 }
 
 /* --- SEQ: the selected track's notes (height: the pitch; lit: the one it played last) over its steps */
@@ -992,8 +1003,8 @@ static void edit_page(uint8_t page, const int32_t s[4])
         k->lfo_target = (uint8_t)step_clamp(k->lfo_target, s[3], 0, LFO_TARGETS - 1);
         break;
     case P_ARP:
-        kit.map_x = pct(kit.map_x, s[0]); kit.map_y = pct(kit.map_y, s[1]);
-        kit.chaos = pct(kit.chaos, s[2]); k->fill = pct(k->fill, s[3]);
+        k->map_x = pct(k->map_x, s[0]); k->map_y = pct(k->map_y, s[1]);
+        k->chaos = pct(k->chaos, s[2]); k->fill = pct(k->fill, s[3]);
         break;
     case P_SEQ:
         k->lane = (uint8_t)step_clamp(k->lane, s[0], 0, LANES - 1);
@@ -1039,7 +1050,7 @@ static const char *page_title(uint8_t page, char *b)
     char *p;
     switch (page) {
     case P_HOME: return playing ? "HOME  PLAY" : "HOME";
-    case P_ARP: return "ARP  GRIDS";
+    case P_ARP: put_num(put_str(b, "ARP  GRIDS "), selected + 1, 0); return b;
     case P_SEQ: p = put_num(put_str(b, rec ? "SEQ  REC " : "SEQ  "), selected + 1, 0); (void)p; return b;
     case P_EDIT: put_str(put_num(put_str(b, "EDIT  "), selected + 1, 0), ""); return b;
     case P_ENV: put_num(put_str(b, "ENV  "), selected + 1, 0); return b;
@@ -1063,7 +1074,7 @@ static void draw_footer(uint8_t page)
     case P_EDIT: put_str(put_str(b, "ALGO: "), engine_names[k->engine]); ui_footer(b, C_OFF); break;
     case P_ENV: ui_footer(is_drum(selected) ? "THE DRUM HAS ITS OWN DECAY" : "PLAITS: LPG AND DECAY", C_OFF); break;
     case P_LFO: ui_footer("IN TIME WITH THE TEMPO", C_OFF); break;
-    case P_ARP: ui_footer("25 GROOVES ON GRIDS' MAP", C_OFF); break;
+    case P_ARP: ui_footer("SELECT: ANOTHER TRACK'S GROOVE", C_OFF); break;
     case P_SEQ:
         if (rec) { put_str(put_num(b, k->n_notes, 0), "/16  KEYS: NOTES  REC: END"); ui_footer(b, C_REC); }
         else ui_footer(is_drum(selected) ? "KEYS: PLAY THE DRUM" : "KEYS: CHORD   REC: A LINE", C_OFF);
@@ -1081,13 +1092,12 @@ static uint32_t page_state(uint8_t page, uint32_t now)
     MIX(selected); MIX(playing);
     switch (page) {
     case P_HOME:
-        for (uint32_t t = 0; t < TRACKS; t++) { MIX(trk[t].step); MIX(trk[t].perturb); MIX(now - trk[t].flash < 90u); MIX(kit.t[t].fill); MIX(kit.t[t].lane); MIX(kit.t[t].steps); MIX(kit.t[t].muted); }
-        MIX(kit.map_x); MIX(kit.map_y);
+        for (uint32_t t = 0; t < TRACKS; t++) { MIX(trk[t].step); MIX(trk[t].perturb); MIX(now - trk[t].flash < 90u); MIX(kit.t[t].fill); MIX(kit.t[t].lane); MIX(kit.t[t].steps); MIX(kit.t[t].muted); MIX(kit.t[t].map_x); MIX(kit.t[t].map_y); }
         break;
     case P_EDIT: MIX(now / 50u); break;
     case P_ENV: MIX(kit.t[selected].decay); MIX(kit.t[selected].colour); break;
     case P_LFO: MIX(now / 40u); MIX(kit.t[selected].lfo_shape); MIX(kit.t[selected].lfo_depth); break;
-    case P_ARP: MIX(kit.map_x); MIX(kit.map_y); MIX(kit.t[selected].fill); MIX(kit.t[selected].lane); MIX(kit.t[selected].steps); MIX(trk[selected].perturb); MIX(trk[selected].step); break;
+    case P_ARP: for (uint32_t t = 0; t < TRACKS; t++) { MIX(kit.t[t].map_x); MIX(kit.t[t].map_y); MIX(kit.t[t].muted); } MIX(kit.t[selected].fill); MIX(kit.t[selected].lane); MIX(kit.t[selected].steps); MIX(trk[selected].perturb); MIX(trk[selected].step); break;
     case P_SEQ:
         MIX(trk[selected].step); MIX(trk[selected].last_note); MIX(rec); MIX(kit.t[selected].n_notes); MIX(kit.t[selected].steps); MIX(kit.t[selected].engine); MIX(kit.t[selected].pitch);
         for (uint32_t i = 0; i < kit.t[selected].n_notes; i++) MIX(kit.t[selected].notes[i]);
@@ -1108,7 +1118,7 @@ static uint32_t row_state(uint8_t page)
     case P_EDIT: MIX(k->engine); MIX(k->harmonics); MIX(k->timbre); MIX(k->morph); MIX(k->pitch); break;
     case P_ENV: MIX(k->decay); MIX(k->colour); MIX(k->env_timbre); MIX(k->env_morph); break;
     case P_LFO: MIX(k->lfo_rate); MIX(k->lfo_shape); MIX(k->lfo_depth); MIX(k->lfo_target); MIX(k->engine); break;
-    case P_ARP: MIX(kit.map_x); MIX(kit.map_y); MIX(kit.chaos); MIX(k->fill); break;
+    case P_ARP: MIX(k->map_x); MIX(k->map_y); MIX(k->chaos); MIX(k->fill); break;
     case P_SEQ: MIX(k->lane); MIX(k->steps); MIX(k->rate); MIX(k->order); MIX(k->engine); break;
     case P_FX: MIX(kit.structure); MIX(kit.brightness); MIX(kit.damping); MIX(k->send); break;
     default: MIX(kit.bpm); MIX(kit.swing); MIX(kit.reverb); MIX(kit.rings_wet); MIX(external_clock() ? external_bpm_value : 0); break;

@@ -16,8 +16,8 @@ KNOTS is a **four-track groovebox** for the **M‑VAVE FM‑1**, tied from three
 [Mutable Instruments](https://pichenettes.github.io/mutable-instruments-documentation/) modules. Its sound is
 **Émilie Gillet's code**, ported to the FM‑1:
 
-- **GRIDS is the arpeggiator.** Grids' 25 grooves sit on a 5 × 5 map; MAP X and MAP Y move between them, CHAOS
-  shakes them. Every track reads one part of the groove (its LANE: KICK, SNARE or HATS) with its own FILL. A drum
+- **GRIDS is the arpeggiator.** Grids' 25 grooves sit on a 5 × 5 map. Every track has its own MAP X, MAP Y,
+  CHAOS and FILL, and reads one part of its groove (its LANE: KICK, SNARE or HATS). A drum
   plays on those steps; a synth plays its next note there. A bass that follows the kick, with more notes as you turn
   its FILL up: that is the idea.
 - **PLAITS is every voice.** Each track is a Plaits voice: 8 synth engines (ANALOG, SHAPER, FM, GRAIN, ADDITIVE,
@@ -34,7 +34,7 @@ KNOTS is a **four-track groovebox** for the **M‑VAVE FM‑1**, tied from three
 
 [Read the operator manual](docs/OPERATOR-MANUAL.md) · [Build and test](docs/BUILDING.md) · [Credits and licenses](LICENSING.md)
 
-**Version 0.1.0** builds as `knots_0.1.0.fwsc`. The host tests pass. It has **not yet been installed on a physical
+**Version 0.1.1** builds as `knots_0.1.1.fwsc`. The host tests pass. It has **not yet been installed on a physical
 FM‑1**.
 
 ## The code is Émilie Gillet's

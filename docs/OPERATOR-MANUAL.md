@@ -5,7 +5,7 @@ KNOTS is a four-track groovebox made of three Mutable Instruments modules by Ém
 
 ```
 KEYS -> NOTES ----------------------------------.
-GRIDS map (X, Y, CHAOS) -> track 1..4: LANE + FILL -> hit -> PLAITS voice 1..4 -> MIX ----------> OUT
+GRIDS map -> track 1..4: its X, Y, CHAOS, LANE, FILL -> hit -> PLAITS voice 1..4 -> MIX ----------> OUT
                                                                      `-> SEND -> RINGS -> REVERB --^
 ```
 
@@ -31,7 +31,7 @@ Amber is Grids, coral is Plaits, teal is Rings.
 
 ## How a note happens
 
-1. **Grids** decides *when*. Its 25 grooves (measured from real drummers) sit on a 5 × 5 map. Every step of a
+1. **Grids** decides *when*. Its 25 grooves (measured from real drummers) sit on a 5 × 5 map; each track has its own place on it. Every step of a
    groove has a level: how much it belongs to the groove. Each track reads one part (its **LANE**: KICK, SNARE or
    HATS) and plays the steps whose level is above its **FILL** line. Steps far above it are **accents**.
 2. **The track** decides *what*. A drum plays its own pitch. A synth plays the next of its notes, in its **ORDER**.
@@ -87,18 +87,20 @@ Drums have their own envelopes (their DECAY is EDIT's knob 3); ENV > TIMBRE and 
 | 3 DEPTH | 0 … 100 % |
 | 4 TO | HARMONICS, TIMBRE, MORPH (shown by their names in that engine), PITCH (± an octave), LEVEL |
 
-### ARP — Grids (amber)
-Left: the map, and where X and Y are. Right: the selected track's 32 steps; the bars are each step's level, the
-dotted line is its FILL. Bright bars play, amber ones are accents, the red one plays now.
+### ARP — Grids (amber), for the selected track
+Left: the map; the bright cursor is the selected track, the dim dots the other tracks. Right: the selected track's
+32 steps; the bars are each step's level, the dotted line is its FILL. Bright bars play, amber ones are accents, the
+red one plays now. Turn **SELECT** to set another track's groove.
 
 | Knob | |
 | --- | --- |
 | 1 MAP X | Across the map |
 | 2 MAP Y | Down the map |
 | 3 CHAOS | A random amount on every step, new each time round: the groove breathes |
-| 4 FILL | The selected track's density |
+| 4 FILL | Density |
 
-MAP X, MAP Y and CHAOS are shared by all four tracks: one groove, four ways of reading it.
+Every track has its own MAP X, MAP Y, CHAOS and FILL. A kit starts with all four on the same spot (one groove,
+read four ways); move a track away and it plays a groove of its own.
 
 ### SEQ — how the selected track reads Grids
 Its notes (height: pitch; the one it played last is lit; red while recording) over its steps.
