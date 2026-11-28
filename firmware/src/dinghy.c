@@ -59,7 +59,6 @@ typedef struct {
     uint8_t lfo_rate, lfo_shape, lfo_depth, lfo_target;
     uint8_t fill, rate;
     uint8_t level, send, muted;
-    uint8_t alfo_rate, alfo_shape, alfo_depth, alfo_target;   /* LFO ARP: MAP X, MAP Y, CHAOS or a track's FILL */
 } track_t;
 
 typedef struct {
@@ -70,6 +69,7 @@ typedef struct {
     uint8_t scale, root;                        /* for every synth track: the notes are moved onto this scale */
     uint8_t ring_model, structure, brightness, damping, position;
     uint8_t bpm, swing, reverb, rings_wet;
+    uint8_t alfo_rate, alfo_shape, alfo_depth, alfo_target;   /* LFO ARP, one for Grids: MAP X, MAP Y, CHAOS or a FILL */
 } kit_t;
 
 
@@ -390,9 +390,11 @@ static void lfo_service(void)
     for (uint32_t t = 0; t < TRACKS; t++) {
         const track_t *k = &kit.t[t];
         /* LFO ARP: up to +-50 % on the track's FILL */
-        if (t == 0) memset(alfo_mod, 0, sizeof alfo_mod);
-        int32_t a = lfo_run(TRACKS + t, k->alfo_rate, k->alfo_shape) * k->alfo_depth / 100 * 50 / 32767;   /* +-50 % */
-        if (k->alfo_target < ALFO_TARGETS) alfo_mod[k->alfo_target] = (int16_t)(alfo_mod[k->alfo_target] + a);
+        if (t == 0) {
+            memset(alfo_mod, 0, sizeof alfo_mod);
+            int32_t a = lfo_run(TRACKS, kit.alfo_rate, kit.alfo_shape) * kit.alfo_depth / 100 * 50 / 32767;   /* +-50 % */
+            if (kit.alfo_target < ALFO_TARGETS) alfo_mod[kit.alfo_target] = (int16_t)a;
+        }
         int32_t v = lfo_run(t, k->lfo_rate, k->lfo_shape), amount = v * k->lfo_depth / 100;
         voice_t *x = &voices[t];
         x->mod_harmonics = k->lfo_target == LFO_HARMONICS ? amount : 0;
@@ -517,7 +519,7 @@ static const fkit_t factory[FACTORY] = {
      {50, 0, 53, 0, 57, 0, 0, 0, 60, 0, 57, 0, 53, 0, 0, 0, 52, 0, 55, 0, 50, 0, 0, 0, 50, 0, 53, 0, 57, 0, 0, 0}},
 };
 static struct { uint32_t magic; kit_t user[USERS]; } store;
-#define KIT_MAGIC 0x4B335432u                   /* "K3T2": LFO ARP targets */
+#define KIT_MAGIC 0x4B335433u                   /* "K3T3": one LFO ARP */
 #define KIT_BLOB 0u
 static uint8_t preset, last_user = FACTORY;
 
@@ -537,15 +539,15 @@ static int kit_ok(const kit_t *k)
             x->env_morph < -100 || x->env_morph > 100 || x->lfo_rate >= LFO_RATES || x->lfo_shape >= LFO_SHAPES ||
             x->lfo_depth > 100 || x->lfo_target >= LFO_TARGETS || x->fill > 100 ||
             x->rate >= RATES || x->level > 100 || x->send > 100 ||
-            x->muted > 1 || x->alfo_rate >= LFO_RATES || x->alfo_shape >= LFO_SHAPES || x->alfo_depth > 100 ||
-            x->alfo_target >= ALFO_TARGETS) return 0;
+            x->muted > 1) return 0;
     }
     for (uint32_t i = 0; i < STEPS; i++) if (k->seq[i] > 127) return 0;
     return k->map_x <= 100 && k->map_y <= 100 && k->chaos <= 100 && k->steps >= 1 && k->steps <= STEPS &&
            (k->steps & (k->steps - 1)) == 0 &&
            k->chance <= 100 && k->scale < SCALE_COUNT && k->root < 12 && k->ring_model < RING_MODELS &&
            k->structure <= 100 && k->brightness <= 100 && k->damping <= 100 && k->position <= 100 &&
-           k->bpm >= 40 && k->bpm <= 240 && k->swing <= 100 && k->reverb <= 100 && k->rings_wet <= 100;
+           k->bpm >= 40 && k->bpm <= 240 && k->swing <= 100 && k->reverb <= 100 && k->rings_wet <= 100 &&
+           k->alfo_rate < LFO_RATES && k->alfo_shape < LFO_SHAPES && k->alfo_depth <= 100 && k->alfo_target < ALFO_TARGETS;
 }
 
 /* a factory kit, unfolded */
@@ -561,8 +563,6 @@ static void factory_kit(uint8_t p, kit_t *k)
         b->env_timbre = a->env_timbre; b->env_morph = a->env_morph;
         b->lfo_rate = a->lfo_rate; b->lfo_shape = a->lfo_shape; b->lfo_depth = a->lfo_depth; b->lfo_target = a->lfo_target;
         b->fill = a->fill; b->rate = a->rate; b->level = a->level; b->send = a->send;
-        b->alfo_rate = 3; b->alfo_shape = SH_TRIANGLE; b->alfo_depth = 0;   /* (LFO ARP: off, on the track's FILL) */
-        b->alfo_target = (uint8_t)(ALFO_FILL1 + t);
     }
     k->map_x = f->map_x; k->map_y = f->map_y; k->chaos = f->chaos; k->steps = f->steps; k->chance = 100;
     memcpy(k->seq, f->seq, STEPS);
@@ -570,6 +570,7 @@ static void factory_kit(uint8_t p, kit_t *k)
     k->ring_model = f->ring_model; k->structure = f->structure; k->brightness = f->brightness;
     k->damping = f->damping; k->position = f->position;
     k->bpm = f->bpm; k->swing = f->swing; k->reverb = f->reverb; k->rings_wet = f->rings_wet;
+    k->alfo_rate = 3; k->alfo_shape = SH_TRIANGLE; k->alfo_depth = 0; k->alfo_target = ALFO_MAP_X;   /* (LFO ARP: off) */
 }
 
 static void preset_load(uint8_t p)
@@ -911,8 +912,8 @@ static void draw_env_rows(void)
 static void draw_lfo_pic(void)
 {
     const track_t *k = &kit.t[selected];
-    uint32_t l = lfo_arp ? TRACKS + selected : selected;
-    uint8_t shape = lfo_arp ? k->alfo_shape : k->lfo_shape, dp = lfo_arp ? k->alfo_depth : k->lfo_depth;
+    uint32_t l = lfo_arp ? TRACKS : selected;
+    uint8_t shape = lfo_arp ? kit.alfo_shape : k->lfo_shape, dp = lfo_arp ? kit.alfo_depth : k->lfo_depth;
     uint16_t c = lfo_arp ? C_GRIDS : C_PLAITS;
     cv_begin(UI_WIDTH, PIC_H, C_BG);
     cv_rect(0, PIC_H / 2, UI_WIDTH, 1, C_GRAPH);
@@ -940,10 +941,10 @@ static void draw_lfo_rows(void)
     const track_t *k = &kit.t[selected];
     char v[12];
     if (lfo_arp) {
-        ui_row(0, "RATE", lfo_rate_names[k->alfo_rate], C_GRIDS);
-        ui_row(1, "SHAPE", lfo_shape_names[k->alfo_shape], C_GRIDS);
-        fmt_pct(v, k->alfo_depth); ui_row(2, "DEPTH", v, C_GRIDS);
-        ui_row(3, "TO", alfo_target_names[k->alfo_target < ALFO_TARGETS ? k->alfo_target : ALFO_FILL1], C_GRIDS);
+        ui_row(0, "RATE", lfo_rate_names[kit.alfo_rate], C_GRIDS);
+        ui_row(1, "SHAPE", lfo_shape_names[kit.alfo_shape], C_GRIDS);
+        fmt_pct(v, kit.alfo_depth); ui_row(2, "DEPTH", v, C_GRIDS);
+        ui_row(3, "TO", alfo_target_names[kit.alfo_target < ALFO_TARGETS ? kit.alfo_target : ALFO_MAP_X], C_GRIDS);
         return;
     }
     ui_row(0, "RATE", lfo_rate_names[k->lfo_rate], C_PLAITS);
@@ -1117,10 +1118,10 @@ static void edit_page(uint8_t page, const int32_t s[4])
         break;
     case P_LFO:
         if (lfo_arp) {
-            k->alfo_rate = (uint8_t)step_clamp(k->alfo_rate, s[0], 0, LFO_RATES - 1);
-            k->alfo_shape = (uint8_t)step_clamp(k->alfo_shape, s[1], 0, LFO_SHAPES - 1);
-            k->alfo_depth = pct(k->alfo_depth, s[2]);
-            k->alfo_target = (uint8_t)step_clamp(k->alfo_target, s[3], 0, ALFO_TARGETS - 1);
+            kit.alfo_rate = (uint8_t)step_clamp(kit.alfo_rate, s[0], 0, LFO_RATES - 1);
+            kit.alfo_shape = (uint8_t)step_clamp(kit.alfo_shape, s[1], 0, LFO_SHAPES - 1);
+            kit.alfo_depth = pct(kit.alfo_depth, s[2]);
+            kit.alfo_target = (uint8_t)step_clamp(kit.alfo_target, s[3], 0, ALFO_TARGETS - 1);
             break;
         }
         k->lfo_rate = (uint8_t)step_clamp(k->lfo_rate, s[0], 0, LFO_RATES - 1);
@@ -1182,7 +1183,8 @@ static const char *page_title(uint8_t page, char *b)
     case P_SEQ: p = put_num(put_str(b, rec ? (rec_live ? "SEQ LIVE " : "SEQ  REC ") : "SEQ  "), selected + 1, 0); (void)p; return b;
     case P_EDIT: put_str(put_num(put_str(b, "EDIT  "), selected + 1, 0), ""); return b;
     case P_ENV: put_num(put_str(b, "ENV  "), selected + 1, 0); return b;
-    case P_LFO: put_num(put_str(b, lfo_arp ? "LFO ARP " : "LFO EDIT "), selected + 1, 0); return b;
+    case P_LFO: if (lfo_arp) { put_str(b, "LFO ARP"); return b; }
+        put_num(put_str(b, "LFO EDIT "), selected + 1, 0); return b;
     case P_FX: put_num(put_str(b, "FX  RINGS "), selected + 1, 0); return b;
     default: put_num(put_str(b, "GLO  "), selected + 1, 0); return b;
     }
@@ -1246,7 +1248,7 @@ static uint32_t page_state(uint8_t page, uint32_t now)
         break;
     case P_EDIT: MIX(now / 50u); break;
     case P_ENV: MIX(kit.t[selected].decay); MIX(kit.t[selected].colour); break;
-    case P_LFO: MIX(now / 40u); MIX(lfo_arp); MIX(kit.t[selected].lfo_shape); MIX(kit.t[selected].lfo_depth); MIX(kit.t[selected].alfo_shape); MIX(kit.t[selected].alfo_depth); break;
+    case P_LFO: MIX(now / 40u); MIX(lfo_arp); MIX(kit.t[selected].lfo_shape); MIX(kit.t[selected].lfo_depth); MIX(kit.alfo_shape); MIX(kit.alfo_depth); break;
     case P_ARP: MIX(map_x_at()); MIX(map_y_at()); MIX(fill_at(selected)); MIX(kit.steps); MIX(trk[selected].perturb); MIX(trk[selected].step); break;
     case P_SEQ:
         MIX(playing ? seq_step_now(0) : 0xFF); MIX(rec); MIX(rec_live); MIX(rec_pos); MIX(map_x_at()); MIX(map_y_at()); MIX(kit.steps);
@@ -1269,7 +1271,7 @@ static uint32_t row_state(uint8_t page)
     case P_EDIT: MIX(k->engine); MIX(k->harmonics); MIX(k->timbre); MIX(k->morph); MIX(k->pitch); break;
     case P_ENV: MIX(k->decay); MIX(k->colour); MIX(k->env_timbre); MIX(k->env_morph); break;
     case P_LFO: MIX(lfo_arp); MIX(k->lfo_rate); MIX(k->lfo_shape); MIX(k->lfo_depth); MIX(k->lfo_target); MIX(k->engine);
-        MIX(k->alfo_rate); MIX(k->alfo_shape); MIX(k->alfo_depth); MIX(k->alfo_target); break;
+        MIX(kit.alfo_rate); MIX(kit.alfo_shape); MIX(kit.alfo_depth); MIX(kit.alfo_target); break;
     case P_ARP: MIX(kit.map_x); MIX(kit.map_y); MIX(kit.chaos); MIX(k->fill); break;
     case P_SEQ: MIX(kit.steps); MIX(k->rate); MIX(kit.scale); MIX(kit.root); break;
     case P_FX: MIX(kit.structure); MIX(kit.brightness); MIX(kit.damping); MIX(k->send); break;
