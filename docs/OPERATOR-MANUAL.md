@@ -94,14 +94,17 @@ The note's level over 0.9 s, as Plaits' low-pass gate opens and closes.
 Drums have their own envelopes (their DECAY is EDIT's knob 3); ENV > TIMBRE and > MORPH still work on them.
 
 ### LFO — two a track, in time with the tempo
-Press **LFO** again to switch: **LFO EDIT** (coral: the sound) ↔ **LFO ARP** (amber: the track's FILL).
+Press **LFO** again to switch: **LFO EDIT** (coral: the sound) ↔ **LFO ARP** (amber: Grids).
 
 | Knob | LFO EDIT | LFO ARP |
 | --- | --- | --- |
 | 1 RATE | 16 BARS … 1/16 | 16 BARS … 1/16 |
 | 2 SHAPE | SINE, TRIANGLE, RAMP UP, RAMP DOWN, SQUARE, RANDOM, DRIFT | the same |
-| 3 DEPTH | 0 … 100 % | 0 … 100 % (100 %: ± 50 % on FILL) |
-| 4 TO | HARMONICS, TIMBRE, MORPH, PITCH, LEVEL | FILL |
+| 3 DEPTH | 0 … 100 % | 0 … 100 % (100 %: ± 50 % on its target) |
+| 4 TO | HARMONICS, TIMBRE, MORPH, PITCH, LEVEL | MAP X, MAP Y, CHAOS, FILL 1, FILL 2, FILL 3 |
+
+Each track's LFO ARP can move any of them: MAP X, MAP Y and CHAOS move the groove of all three tracks, FILL n one
+track's density. Two LFOs on the same target add up. The ARP page shows the moving position.
 
 ### ARP — Grids (amber)
 Left: the map and where X and Y are. Right: the selected track's 32 steps; the bars are each step's level, the
@@ -120,7 +123,7 @@ on it (you hear it); dim: it waits. Under it, the three tracks' hits (synth trac
 
 | Knob | |
 | --- | --- |
-| 1 STEPS | 1 … 32: the line's length (and Grids' loop) |
+| 1 STEPS | 1, 2, 4, 8, 16, 32: the line's length (and Grids' loop) |
 | 2 RATE n | The selected track's speed: HALF, NORMAL, DOUBLE |
 | 3 SCALE | For every synth track (typical and exotic scales) |
 | 4 ROOT | For every synth track: C … B (the keys don't change it) |
