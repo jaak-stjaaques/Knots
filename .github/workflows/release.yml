@@ -59,7 +59,7 @@ jobs:
       - name: The latest build on the branch `build-3tr` (three-tracks only; one file, replaced each time)
         if: github.ref == 'refs/heads/three-tracks'
         run: |
-          mkdir -p latest && cp build/knots-3tr_*.fwsc latest/
+          mkdir -p latest && cp build/knots_*.fwsc latest/
           cd latest
           git init -q -b build
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com add .
@@ -70,7 +70,7 @@ jobs:
         with:
           name: knots-fwsc
           path: |
-            build/knots-3tr_*.fwsc
+            build/knots_*.fwsc
             build/dinghy*.fwsc
           if-no-files-found: error
 
@@ -78,7 +78,7 @@ jobs:
         if: github.ref_type == 'tag'
         uses: actions/attest-build-provenance@v2
         with:
-          subject-path: build/knots-3tr_*.fwsc
+          subject-path: build/knots_*.fwsc
 
       - name: Release (tags only)
         if: github.ref_type == 'tag'

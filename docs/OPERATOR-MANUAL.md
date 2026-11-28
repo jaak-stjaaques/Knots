@@ -1,4 +1,4 @@
-# KNOTS operator manual — three-track version (knots-3tr)
+# KNOTS operator manual — three-track version
 
 > This is the **three-track** KNOTS, as Grids: track 1 plays Grids' kick part, track 2 its snare part, track 3 its
 > hats part, each with any Plaits engine. MAP X, MAP Y and CHAOS are shared; FILL is per track. All synth tracks

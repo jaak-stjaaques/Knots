@@ -1,6 +1,6 @@
 # KNOTS (three-track version, branch `three-tracks`)
 
-> This branch builds **knots-3tr**: three tracks as on Grids (kick, snare, hats parts; any Plaits engine on each),
+> This branch builds the three-track KNOTS (knots_VERSION.fwsc): three tracks as on Grids (kick, snare, hats parts; any Plaits engine on each),
 > MAP X, MAP Y and CHAOS shared, FILL per track, one 32-step line for every synth track, live recording (overdub), a CHANCE
 > knob. The four-track KNOTS is on `main`.
 

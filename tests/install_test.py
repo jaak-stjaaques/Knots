@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-FM1_PACKAGE = ROOT / f"build/knots-3tr_{(ROOT / 'VERSION').read_text().strip()}.fwsc"
+FM1_PACKAGE = ROOT / f"build/knots_{(ROOT / 'VERSION').read_text().strip()}.fwsc"
 sys.path.insert(0, str(ROOT / "tools"))
 import fm1_install as I  # noqa: E402
 
