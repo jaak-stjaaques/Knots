@@ -88,8 +88,9 @@ The note's level over 0.9 s, as Plaits' low-pass gate opens and closes.
 
 Drums have their own envelopes (their DECAY is EDIT's knob 3); ENV > TIMBRE and > MORPH still work on them.
 
-### LFO — two a track, in time with the tempo
-Press **LFO** again to switch: **LFO EDIT** (coral: the sound) → **LFO ARP** (amber: Grids) → LFO EDIT ...
+### LFO — one a track, and one for Grids, in time with the tempo
+Press **LFO** again to switch: **LFO EDIT** (coral: the selected track's sound) → **LFO ARP** (amber: Grids, one for the
+whole kit, so its title has no track number) → LFO EDIT ...
 The picture: two cycles of the wave, and where it is now.
 
 | Knob | LFO EDIT | LFO ARP |
@@ -97,10 +98,10 @@ The picture: two cycles of the wave, and where it is now.
 | 1 RATE | 16 BARS … 1/16 | 16 BARS … 1/16 |
 | 2 SHAPE | SINE, TRIANGLE, RAMP UP, RAMP DOWN, SQUARE (Tides' shapes), RANDOM, DRIFT (Marbles-like: a new random value each cycle, stepped or gliding) | the same |
 | 3 DEPTH | 0 … 100 % | 0 … 100 % (100 %: ± 50 % on its target) |
-| 4 TO | HARMONICS, TIMBRE, MORPH (shown by their names in that engine), PITCH (± an octave), LEVEL | MAP X, MAP Y, CHAOS, FILL |
+| 4 TO | HARMONICS, TIMBRE, MORPH (shown by their names in that engine), PITCH (± an octave), LEVEL | MAP X, MAP Y, CHAOS, FILL 1, FILL 2, FILL 3, FILL 4 |
 
-LFO ARP moves where the track reads Grids: its groove (and so which of its steps are heard) changes as it goes. The
-ARP page's map shows the moving position.
+LFO ARP moves where the tracks read Grids: on MAP X, MAP Y or CHAOS it moves all four tracks' setting (each from
+its own value); on FILL n only track n's density. The ARP page's map shows the moving position.
 
 ### ARP — Grids (amber), for the selected track
 Left: the map; the bright cursor is the selected track, the dim dots the other tracks. Right: the selected track's
