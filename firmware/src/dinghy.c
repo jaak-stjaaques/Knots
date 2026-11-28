@@ -198,7 +198,7 @@ static uint32_t rnd(void) { rnd_state ^= rnd_state << 13; rnd_state ^= rnd_state
 static uint8_t map255(uint8_t percent) { return (uint8_t)(percent * 255u / 100u); }
 
 static uint8_t rec, rec_pos, rec_live;
-static uint8_t live_note, live_pending, keys_held;
+static uint8_t live_note, live_pending, keys_held, rec_erasing;
 static uint32_t seq_start;                      /* the tick the line's step 1 began (NORMAL rate: a step 12 ticks) */
 
 static uint8_t seq_step_now(uint32_t *into)     /* the line's step now, and how far into it (ticks) */
@@ -214,9 +214,13 @@ static void rec_write(uint8_t value)            /* step by step */
     if (rec_pos >= kit.steps) rec = 2;          /* (the main loop ends it, with a message) */
 }
 
-static void rec_live_step(uint8_t step)         /* live: a step begins */
+/* live, overdub: a step begins. Only what you play changes it (a key held, or pressed just before); the rest of
+ * the line is kept. REC held (on the SEQ page): the eraser, every step it passes becomes a rest. */
+static void rec_live_step(uint8_t step)
 {
-    kit.seq[step] = live_pending ? live_pending : keys_held && live_note ? live_note : REST;
+    if (rec_erasing) kit.seq[step] = REST;
+    else if (live_pending) kit.seq[step] = live_pending;
+    else if (keys_held && live_note) kit.seq[step] = live_note;
     live_pending = 0;
 }
 
@@ -311,6 +315,7 @@ static void transport(uint8_t on)
     if (on == playing) return;
     playing = on;
     rec = 0;                                    /* (a recording ends with the transport) */
+    rec_erasing = 0;
     if (on) { tracks_restart(clk.tick + 1u); }
     else for (uint32_t t = 0; t < TRACKS; t++) midi_note_off(t);
 }
@@ -1183,7 +1188,7 @@ static void draw_footer(uint8_t page)
     case P_LFO: ui_footer(lfo_arp ? "LFO AGAIN: LFO EDIT" : "LFO AGAIN: LFO ARP", C_OFF); break;
     case P_ARP: ui_footer("SELECT: ANOTHER TRACK'S FILL", C_OFF); break;
     case P_SEQ:
-        if (rec && rec_live) ui_footer("LIVE: PLAY, OR REST  REC: END", C_REC);
+        if (rec && rec_live) ui_footer(rec_erasing ? "ERASING UNDER THE HEAD" : "KEYS ADD   HOLD REC: ERASE", C_REC);
         else if (rec) { put_str(put_num(put_str(b, "STEP "), rec_pos + 1, 0), "  KEY: NOTE  SEQ: REST"); ui_footer(b, C_REC); }
         else ui_footer(playing ? "REC: RECORD LIVE" : "REC: WRITE THE STEPS", C_OFF);
         break;
@@ -1346,10 +1351,17 @@ static void app_main(void)
                 }
             }
             if (i == BTN_REC && (held & bit) && !(long_done & bit) && now - held_since[i] >= 300u && !(b & bit)) {
-                long_done |= (uint16_t)bit;     /* hold REC 300 ms: the line erased (recording or not) */
-                memset(kit.seq, REST, STEPS);
-                say("LINE ERASED");
+                long_done |= (uint16_t)bit;
+                if (rec == 1 && rec_live && page == P_SEQ) {   /* recording live: erase under the head while held */
+                    rec_erasing = 1;
+                    kit.seq[seq_step_now(0)] = REST;
+                    say("ERASING");
+                } else {                        /* otherwise: the whole line */
+                    memset(kit.seq, REST, STEPS);
+                    say("LINE ERASED");
+                }
             }
+            if (i == BTN_REC && !(held & bit)) rec_erasing = 0;
             if ((rel & bit) && !(long_done & bit)) {
                 if (i == BTN_PLAY) transport(!playing);
                 if (i == BTN_SEL) {
@@ -1475,7 +1487,7 @@ static void app_main(void)
             drawn_state = ps;
             drawn_rows = rs;
         }
-        uint32_t fs = (uint32_t)(uintptr_t)message ^ message_at * 31u ^ (uint32_t)selected << 4 ^ (uint32_t)rec << 7 ^
+        uint32_t fs = (uint32_t)(uintptr_t)message ^ message_at * 31u ^ (uint32_t)rec_erasing * 0x9E3779B1u ^ (uint32_t)selected << 4 ^ (uint32_t)rec << 7 ^
                       (uint32_t)kit.t[selected].muted << 8 ^ (uint32_t)kit.t[selected].engine << 9 ^
                       (uint32_t)rec_pos << 14 ^ (uint32_t)kit.ring_model << 20 ^ (uint32_t)lfo_arp << 27 ^ (uint32_t)page << 28;
         if (fs != drawn_footer) { draw_footer(page); drawn_footer = fs; }

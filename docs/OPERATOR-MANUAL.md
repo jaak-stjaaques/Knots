@@ -29,7 +29,7 @@ Amber is Grids, coral is Plaits, teal is Rings.
 | **SEL** | Mute / unmute the selected track. Hold: all tracks on. |
 | **LFO** | The LFO page; pressed again there: LFO EDIT ↔ LFO ARP. |
 | **EDIT** (hold 300 ms, on the EDIT page) | The selected track's sound at random: EDIT, ENV and LFO. |
-| **REC** | Stopped: write the line step by step (a key: a note, **SEQ**: a rest). Playing: record live. Hold 300 ms: erase the line. |
+| **REC** | Stopped: write the line step by step (a key: a note, **SEQ**: a rest). Playing: record live (overdub). Hold 300 ms: erase under the head (recording live, on SEQ), else the whole line. |
 | **OCT− / OCT+** | The keys' octave (also while recording). |
 | **Keys** | Play the selected track: a synth on the scale, a drum tuned around C4. |
 | **MASTER** | Volume. |
@@ -127,10 +127,13 @@ on it (you hear it); dim: it waits. Under it, the three tracks' hits (synth trac
 
 **Recording**
 - **PLAY stopped, REC:** step by step from step 1: a key writes a note, **SEQ** a rest. It ends after the last step.
-- **Playing, REC: live.** Every step that goes by is written: the key you hold then, else a rest. A key pressed late
-  in a step lands on the next. You hear what you play (on the selected track, or the first synth track). REC again
-  ends it.
-- **Hold REC 300 ms:** the line erased (all rests), recording or not.
+- **Playing, REC: live, overdub.** Only what you play changes the line: on each step that goes by, the key you hold
+  then. Steps you don't play keep their notes or rests. A key pressed late in a step lands on the next. You hear
+  what you play (on the selected track, or the first synth track). REC again ends it.
+- **Recording live, on the SEQ page, hold REC (300 ms): the eraser.** Every step that passes under the head while
+  you hold it becomes a rest. Let go: back to overdub.
+- **Otherwise, hold REC (300 ms):** the whole line erased (all rests): when PLAY is stopped (step by step, or not
+  recording), or when playing but not recording.
 
 ### FX — Rings (teal)
 Rings' partials (or strings) on a frequency line, and the note it is tuned to. **ALGORITHM** picks the model:
