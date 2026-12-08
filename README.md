@@ -1,51 +1,54 @@
-# KNOTS (three-track version, branch `three-tracks`)
-
-> This branch builds the three-track KNOTS (knots_VERSION.fwsc): three tracks as on Grids (kick, snare, hats parts; any Plaits engine on each),
-> MAP X, MAP Y and CHAOS shared, FILL per track, one 32-step line for every synth track, live recording (overdub), a CHANCE
-> knob. The four-track KNOTS is on `main`.
+# KNOTS
 
 <p align="center">
   <img src="docs/screenshots/boot.png" width="320" alt="KNOTS boot screen: a trefoil knot tied from three strands, amber, coral and teal, over the words GRIDS, PLAITS, RINGS and the credit: code by Émilie Gillet, Mutable Instruments">
-  <img src="docs/screenshots/home.png" width="320" alt="HOME page: four tracks, their 32 steps as Grids plays them, the playhead, and the four track levels">
+  <img src="docs/screenshots/home.png" width="320" alt="HOME page: three tracks, their 32 steps as Grids plays them, the playhead, the three track levels and CHANCE">
 </p>
 <p align="center">
   <img src="docs/screenshots/arp.png" width="320" alt="ARP page: Grids' 5 x 5 map with the X/Y cursor, and the selected track's 32 steps as bars over its FILL line">
-  <img src="docs/screenshots/fx.png" width="320" alt="FX page: Rings' partials ringing on a frequency line, MODAL on D#2">
+  <img src="docs/screenshots/fx.png" width="320" alt="FX page: Rings' partials ringing on a frequency line, MODAL on A#3">
 </p>
 
 > [!WARNING]
-> **Not tested on a real FM‑1 yet.** KNOTS has only been tested on a computer. Install it on your FM‑1 at your own risk, and keep the stock firmware or another firmware ready to flash back.
+> Tested on a real FM‑1, but use at your own risk.
 
-KNOTS is a **four-track groovebox** for the **M‑VAVE FM‑1**, tied from three
+KNOTS is a **three-track groovebox** for the **M‑VAVE FM‑1**, tied from three
 [Mutable Instruments](https://pichenettes.github.io/mutable-instruments-documentation/) modules. Its sound is
 **Émilie Gillet's code**, ported to the FM‑1:
 
-- **GRIDS plays the steps.** Grids' 25 grooves sit on a 5 × 5 map. Every track has its own MAP X, MAP Y, CHAOS
-  and FILL, and follows one part of its groove (1 kick, 2 snare, 3 hats, 4 kick). A synth track has 32 steps, a
-  note or a rest on each: Grids decides which steps are heard. Move the map, hear other notes of the same line.
-- **PLAITS is every voice.** Each track is a Plaits voice: 8 synth engines (ANALOG, SHAPER, FM, GRAIN, ADDITIVE,
-  CHORDS, SWARM, NOISE) and 3 drums (KICK, SNARE, HI-HAT), with Plaits' HARMONICS, TIMBRE and MORPH, its low-pass
-  gate and its decay envelope.
+- **GRIDS plays the steps.** As on the real Grids: three tracks, track 1 plays the kick part, track 2 the snare
+  part, track 3 the hats part. Grids' 25 grooves sit on a 5 × 5 map; MAP X, MAP Y and CHAOS move all three tracks,
+  each track has its own FILL. CHANCE (HOME) lets 100 % to 0 % of the hits play.
+- **One line for every synth.** 32 steps (or 1, 2, 4, 8, 16), a note or a rest on each. Every synth track plays it
+  on its own Grids hits: move the map, hear other notes of the same line. Each track transposes it (bass, middle,
+  top).
+- **PLAITS is every voice.** Any track can be any Plaits engine: 8 synth engines (ANALOG, SHAPER, FM, GRAIN,
+  ADDITIVE, CHORDS, SWARM, NOISE) and 3 drums (KICK, SNARE, HI-HAT), with Plaits' HARMONICS, TIMBRE and MORPH, its
+  low-pass gate and its decay envelope.
 - **RINGS is the effect.** Each track has a SEND into Rings: MODAL, SYMPATHETIC strings or a STRING, tuned to the
   last note a synth track played, then Rings' reverb.
-- **No menu diving.** Every button opens its own page and does what it says: ENV is the envelope, LFO the LFOs (press again: LFO EDIT for the sound, LFO ARP for the groove),
-  ARP the arpeggiator (Grids), SEQ how each track reads it, FX the effect (Rings). Four knobs a page, numbered.
-- **Keys write the steps.** Press REC, then a key for a note or SEQ for a rest, step after step. SCALE and ROOT
-  (SEQ page) move every synth track's notes onto a scale: typical and exotic ones.
-- **8 kits** named after knots, and **8 USER kits** that SAVE keeps. MIDI in and out (tracks 1 to 4 on channels
-  1 to 4) with clock.
+- **No menu diving.** Every button opens its own page and does what it says: ENV is the envelope, LFO the LFOs
+  (press again: LFO EDIT for the selected track's sound, LFO ARP, one for the whole kit, on MAP X, MAP Y, CHAOS or a
+  FILL), ARP the arpeggiator (Grids), SEQ the line, FX the effect (Rings). Four knobs a page, numbered.
+- **Keys write the line.** Stopped: press REC, then a key for a note or SEQ for a rest, step after step. Playing:
+  REC records live, over what is there (hold REC to erase under the head). SCALE and ROOT move every note onto a
+  scale: typical and exotic ones.
+- **8 kits** named after knots, and **8 USER kits** that SAVE keeps. MIDI in and out (tracks 1 to 3 on channels
+  1 to 3) with clock.
 
-[Read the operator manual](docs/OPERATOR-MANUAL.md) · [Build and test](docs/BUILDING.md) · [Credits and licenses](LICENSING.md)
+[Read the operator manual](docs/OPERATOR-MANUAL.md) ·
+[Build and test](docs/BUILDING.md) · [Credits and licenses](LICENSING.md)
 
-**Version 0.3.0** builds as `knots_0.3.0.fwsc`. The host tests pass. It has **not yet been installed on a physical
-FM‑1**.
+**Version 0.3.2** is the release: `knots_0.3.2.fwsc` on the
+[Releases page](https://github.com/jaak-stjaaques/Knots/releases). This branch (`three-tracks`) is its code; `main`
+still holds the earlier four-track KNOTS (0.3.0).
 
 ## The code is Émilie Gillet's
 
 Grids (2011), Rings (2015) and Plaits (2016–2021) were designed and written by **Émilie Gillet** for
 **Mutable Instruments**, and published as open source at <https://github.com/pichenettes/eurorack>. KNOTS rewrites
 them for the FM‑1's chip, which has no floating point: in fixed-point C, following her code's structure, its
-parameter maps and its tables (read from her source by `tools/gen_tables.py`). To make room for four voices, Rings and
+parameter maps and its tables (read from her source by `tools/gen_tables.py`). To make room for its voices, Rings and
 its reverb at once, KNOTS runs at 22.05 kHz (then brings the sound back to 44.1 kHz), uses 12 of Rings' partials and
 plain band-limited saws in CHORDS and SWARM. Any fault in the port is KNOTS's, not hers. The boot screen says whose
 code this is. Mutable Instruments has no part in KNOTS and does not endorse it.

@@ -8,8 +8,8 @@ KNOTS is a groovebox made of three Mutable Instruments modules by Émilie Gillet
 **GRIDS** makes the rhythm, **PLAITS** is every voice, **RINGS** is the effect.
 
 ```
-track's 32 STEPS (a note or a rest) -> SCALE ----.
-GRIDS map -> track 1..4: its X, Y, CHAOS, FILL -> hit -> PLAITS voice 1..4 -> MIX --------------> OUT
+the line's 32 STEPS (a note or a rest) -> SCALE --.
+GRIDS map (X, Y, CHAOS) -> track 1..3: its FILL -> hit -> PLAITS voice 1..3 -> MIX ------------> OUT
                                                                      `-> SEND -> RINGS -> REVERB --^
 ```
 
