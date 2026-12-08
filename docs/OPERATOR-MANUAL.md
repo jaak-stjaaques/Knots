@@ -46,6 +46,9 @@ Amber is Grids, coral is Plaits, teal is Rings.
 ## The pages
 
 ### HOME — the groove
+
+<p align="center"><img src="screenshots/home.png" width="320" alt="HOME: the tracks, their 32 steps as Grids plays them, the playhead, the track levels"></p>
+
 The four tracks, their 32 steps as Grids plays them this time round (amber: accents), the playhead.
 
 | Knob | |
@@ -53,6 +56,9 @@ The four tracks, their 32 steps as Grids plays them this time round (amber: acce
 | 1–4 | Level of track 1–4 |
 
 ### EDIT — Plaits (coral)
+
+<p align="center"><img src="screenshots/edit.png" width="320" alt="EDIT: Plaits' wave for the selected track; DETUNE, SQUARE, SAW and TRANSPOSE on the ANALOG engine"></p>
+
 The selected voice as it sounds. **ALGORITHM** picks its engine. Knobs 1–3 are Plaits' HARMONICS, TIMBRE and MORPH,
 named for what they do in that engine:
 
@@ -77,6 +83,9 @@ Knob 4: **TRANSPOSE** (a synth: its notes, in semitones) or **TUNE** (a drum: it
 notes, TRANSPOSE or TUNE, level and send stay. Pressing EDIT on another page only opens the EDIT page.
 
 ### ENV — Plaits' envelope
+
+<p align="center"><img src="screenshots/env.png" width="320" alt="ENV: Plaits' envelope; DECAY, LPG: FILTER, ENV > TIMBRE and ENV > MORPH"></p>
+
 The note's level over 0.9 s, as Plaits' low-pass gate opens and closes.
 
 | Knob | |
@@ -89,6 +98,9 @@ The note's level over 0.9 s, as Plaits' low-pass gate opens and closes.
 Drums have their own envelopes (their DECAY is EDIT's knob 3); ENV > TIMBRE and > MORPH still work on them.
 
 ### LFO — two a track, in time with the tempo
+
+<p align="center"><img src="screenshots/lfo.png" width="320" alt="LFO EDIT: two cycles of the wave and where it is now; RATE, SHAPE, DEPTH and TO"> <img src="screenshots/lfo2.png" width="320" alt="LFO ARP: the LFO on Grids; RATE, SHAPE, DEPTH and TO"></p>
+
 Press **LFO** again to switch: **LFO EDIT** (coral: the sound) → **LFO ARP** (amber: Grids) → LFO EDIT ...
 The picture: two cycles of the wave, and where it is now.
 
@@ -103,6 +115,9 @@ LFO ARP moves where the track reads Grids: its groove (and so which of its steps
 ARP page's map shows the moving position.
 
 ### ARP — Grids (amber), for the selected track
+
+<p align="center"><img src="screenshots/arp.png" width="320" alt="ARP: Grids' 5 x 5 map with the X/Y cursor, and the selected track's 32 steps as bars over its FILL line"></p>
+
 Left: the map; the bright cursor is the selected track, the dim dots the other tracks. Right: the selected track's
 32 steps; the bars are each step's level, the dotted line is its FILL. Bright bars play, amber ones are accents, the
 red one plays now. Turn **SELECT** to set another track's groove.
@@ -118,6 +133,9 @@ Every track has its own MAP X, MAP Y, CHAOS and FILL. A kit starts with all four
 read four ways); move a track away and it plays a groove of its own.
 
 ### SEQ — the selected track's steps
+
+<p align="center"><img src="screenshots/seq.png" width="320" alt="SEQ LIVE: the selected track's steps; STEPS, RATE, SCALE and ROOT"></p>
+
 A synth track's 32 steps: a note is a bar at its pitch, a rest a dot. Bright: Grids hits that step (you hear it);
 dim: it waits for a hit. The line under them: Grids' hits (taller: accents). While recording, the red mark is the
 step REC writes next. **SELECT** picks the track.
@@ -134,6 +152,9 @@ keys' octave as you go). It stops after the last step. Hold **REC** to make ever
 A drum track has no steps to write: Grids is its sequence.
 
 ### FX — Rings (teal)
+
+<p align="center"><img src="screenshots/fx.png" width="320" alt="FX: Rings' partials ringing on a frequency line"></p>
+
 Rings' partials (or strings) on a frequency line, and the note it is tuned to. **ALGORITHM** picks the model:
 
 - **MODAL**: tuned band-pass filters, one a partial. STRUCTURE goes from harmonic (a string, a tube) to inharmonic (bells, plates).
@@ -150,6 +171,9 @@ Rings' partials (or strings) on a frequency line, and the note it is tuned to. *
 Rings follows the tune: it retunes to every note a synth track plays.
 
 ### GLO — global
+
+<p align="center"><img src="screenshots/glo.png" width="320" alt="GLO: the beat; TEMPO, SWING, REVERB and RINGS"></p>
+
 One bar of 16ths, the off-beats moved by the swing.
 
 | Knob | |

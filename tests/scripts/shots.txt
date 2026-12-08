@@ -1,4 +1,4 @@
-# The manual's screenshots (tests/run_host.sh tests/scripts/shots.txt): boot, then every page while FIGURE EIGHT plays
+# The manual's screenshots (tests/run_host.sh tests/scripts/shots.txt): boot, then every page while FIGURE EIGHT plays; then LFO ARP (LFO pressed again) 11000
 900 shot
 3000 btn 12
 3100 enc 0 3
@@ -17,4 +17,7 @@
 9600 shot
 9700 btn 7
 10300 shot
-10500 end
+10400 btn 5
+10600 btn 5
+11000 shot
+11100 end
