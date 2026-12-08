@@ -1,5 +1,9 @@
 # KNOTS operator manual
 
+## The idea in one minute
+
+<p align="center"><img src="screenshots/boot.png" width="320" alt="The boot screen: a trefoil knot tied from three strands, amber, coral and teal, over the words GRIDS, PLAITS, RINGS and the credit: code by Émilie Gillet"></p>
+
 KNOTS is a four-track groovebox made of three Mutable Instruments modules by Émilie Gillet:
 **GRIDS** makes the rhythm, **PLAITS** is every voice, **RINGS** is the effect.
 
@@ -8,6 +12,8 @@ track's 32 STEPS (a note or a rest) -> SCALE ----.
 GRIDS map -> track 1..4: its X, Y, CHAOS, FILL -> hit -> PLAITS voice 1..4 -> MIX --------------> OUT
                                                                      `-> SEND -> RINGS -> REVERB --^
 ```
+
+## On every page
 
 Every screen has the same parts: the page and the selected track's number on top (EDIT  2, FX  RINGS 2, ...), the chain **GRIDS → PLAITS → RINGS** (the part this
 page changes is lit), a picture, the four knobs numbered **1 2 3 4** with what they do, a hint at the bottom.
