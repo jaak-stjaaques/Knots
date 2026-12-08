@@ -1,12 +1,12 @@
 {
-  "what": "A four-track groovebox made of Emilie Gillet's Mutable Instruments code: Grids makes the rhythm (25 grooves on a map, a lane and a fill per track), Plaits is every voice (8 synth engines, 3 drums), Rings rings with the sends, then its reverb. Kits, chords, recorded lines, synced LFOs.",
+  "what": "A three-track groovebox made of Emilie Gillet's Mutable Instruments code: Grids makes the rhythm (25 grooves on a map, kick, snare and hats parts, a fill per track), Plaits is every voice (8 synth engines, 3 drums), Rings rings with the sends, then its reverb. One recorded line for every synth, live recording, kits, synced LFOs.",
   "kinds": [
     "synth",
     "drums",
     "sequencer"
   ],
   "play": "https://joakimeriksson.github.io/fm1-emu/",
-  "cheat": "https://github.com/jaak-stjaaques/Mutable/blob/main/docs/OPERATOR-MANUAL.md",
+  "cheat": "https://github.com/jaak-stjaaques/Knots/blob/three-tracks/docs/OPERATOR-MANUAL.md",
   "image": "docs/fmhub-card.png",
   "color": "#F06E5A",
   "sounds": "presets"
