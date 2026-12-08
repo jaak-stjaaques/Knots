@@ -10,7 +10,7 @@
 </p>
 
 > [!WARNING]
-> **Not tested on a real FM‑1 yet.** KNOTS has only been tested on a computer. Install it on your FM‑1 at your own risk, and keep the stock firmware or another firmware ready to flash back.
+> Tested on a real FM‑1, but use at your own risk.
 
 KNOTS is a **four-track groovebox** for the **M‑VAVE FM‑1**, tied from three
 [Mutable Instruments](https://pichenettes.github.io/mutable-instruments-documentation/) modules. Its sound is
